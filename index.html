@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-size="medium" data-theme="light" data-font="doc" data-tw="off" data-hide="on">
+<html lang="en" data-size="medium" data-theme="light" data-font="doc" data-tw="off">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#2f1414">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
-<script>(function(){try{var d=document.documentElement,p=JSON.parse(localStorage.getItem("kw-prefs")||"{}");["size","theme","font","tw","hide"].forEach(function(k){if(p[k])d.dataset[k]=p[k]})}catch(e){}})();</script>
+<script>(function(){try{var d=document.documentElement,p=JSON.parse(localStorage.getItem("kw-prefs")||"{}");["size","theme","font","tw"].forEach(function(k){if(p[k])d.dataset[k]=p[k]})}catch(e){}})();</script>
 <style>@font-face{font-family:"OpenDyslexic";font-weight:400;font-style:normal;font-display:swap;src:url("fonts/opendyslexic-400.woff2") format("woff2")}
 @font-face{font-family:"OpenDyslexic";font-weight:700;font-style:normal;font-display:swap;src:url("fonts/opendyslexic-700.woff2") format("woff2")}
 @font-face{font-family:"OpenDyslexic";font-weight:400;font-style:italic;font-display:swap;src:url("fonts/opendyslexic-400-italic.woff2") format("woff2")}
@@ -21,7 +21,7 @@ body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--c
 button,select,input{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .skip{position:absolute;left:-999px;top:0;background:var(--chrome);padding:.5rem;z-index:50}.skip:focus{left:.5rem}
-.chrome{flex:none;transition:opacity .4s}
+.chrome{flex:none}
 .menubar{display:flex;align-items:center;gap:2px;padding:0 .5rem;background:var(--ox);color:#fff;position:relative;z-index:20;border-bottom:1px solid var(--line)}
 html[data-theme=contrast] .menubar{border-bottom-color:#fff}
 .wordmark{font-family:Georgia,serif;letter-spacing:.1em;padding:.45rem 1rem .45rem .3rem;border-right:1px solid rgba(255,255,255,.25);margin-right:.4rem;white-space:nowrap}
@@ -61,7 +61,6 @@ html[data-theme=contrast] .toolbar button[aria-pressed=true]{background:#fff;col
 .toolbar svg circle{fill:currentColor;stroke:none}.toolbar svg circle.o{fill:none;stroke:currentColor}
 .glyph{font-family:Georgia,serif;font-size:15px}
 .sep{width:1px;height:1.4rem;background:var(--line);margin:0 .3rem}
-html[data-hide=on] body.typing .chrome,html[data-hide=on] body.typing .status{opacity:.06}
 .banner{flex:none;display:flex;align-items:center;justify-content:center;gap:1rem;padding:.5rem 1rem;background:var(--soft);border-bottom:1px solid var(--line)}
 .banner[hidden]{display:none}
 .banner button{padding:.3rem .8rem;border:1px solid var(--ink);background:transparent;border-radius:4px;cursor:pointer}
@@ -84,7 +83,7 @@ html[data-font=dyslexic] .page,html[data-font=dyslexic] .page *{font-family:"Ope
 .brk{position:absolute;left:0;right:0;border-top:1px dashed var(--line);height:0}
 .brk span{position:absolute;top:-.7em;font:11px var(--ui);color:var(--muted);background:var(--paper);padding:0 .3rem}
 .brk .pn{left:.25in}.brk .rh{right:1in;color:var(--muted)}
-.status{flex:none;display:flex;gap:1.5rem;justify-content:space-between;padding:.3rem .8rem;background:var(--chrome);color:var(--muted);font-size:12px;border-top:1px solid var(--line);transition:opacity .4s}
+.status{flex:none;display:flex;gap:1.5rem;justify-content:space-between;padding:.3rem .8rem;background:var(--chrome);color:var(--muted);font-size:12px;border-top:1px solid var(--line)}
 .status span:empty{display:none}
 .toast{position:fixed;left:50%;bottom:3rem;transform:translateX(-50%);background:var(--ox);color:#fff;padding:.6rem 1.1rem;border-radius:6px;z-index:60;max-width:90vw;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 html[data-theme=contrast] .toast{background:#ffd54a;color:#000}
@@ -174,7 +173,6 @@ body>*:not(.printroot){display:none!important}
 <div class="mi"><button type="button" class="mb" data-menu="m-view" aria-haspopup="menu" aria-expanded="false">View</button>
 <div class="menu" id="m-view" role="menu" hidden>
 <button type="button" role="menuitemcheckbox" aria-checked="false" data-pref="tw" data-on="on">Typewriter scrolling</button>
-<button type="button" role="menuitemcheckbox" aria-checked="true" data-pref="hide" data-on="on">Hide tools while typing</button>
 </div></div>
 <div class="mi"><button type="button" class="mb" data-menu="m-tools" aria-haspopup="menu" aria-expanded="false">Tools</button>
 <div class="menu" id="m-tools" role="menu" hidden>
@@ -310,7 +308,7 @@ body>*:not(.printroot){display:none!important}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.2.0",
+version:"0.2.1",
 relay:"https://script.google.com/macros/s/AKfycbzX562wBIs1KK_3vBxS4Gy9k7vyQ86F_twBon-ITLqrmu_L_otORV-Az8wiFMFqOJIU/exec",
 attach:["pdf","docx"],
 processReport:true,
@@ -1128,7 +1126,6 @@ const r=s.getRangeAt(0),b=blockOf(r.startContainer);if(!b)return;const top=topOf
 if(k==="Backspace"&&atBlockStart(b,r)){const pv=top.previousElementSibling;if(pv&&pv.classList.contains("pb")&&(top===b||top.firstElementChild===b)){e.preventDefault();cmd(()=>{pv.remove();placeCaret(b,false)})}}
 if(k==="Delete"&&atBlockEnd(b,r)){const nx=top.nextElementSibling;if(nx&&nx.classList.contains("pb")){e.preventDefault();cmd(()=>{nx.remove();placeCaret(b,true)})}}
 }
-if(!ctrl&&!e.altKey&&k.length===1||k==="Enter"||k==="Backspace")document.body.classList.add("typing");
 }
 function atBlockStart(b,r){const t=document.createRange();t.setStart(b,0);t.setEnd(r.startContainer,r.startOffset);return t.toString().length===0&&!t.cloneContents().querySelector("br")}
 function atBlockEnd(b,r){const t=document.createRange();t.setStart(r.endContainer,r.endOffset);t.setEnd(b,ownEnd(b));return t.toString().length===0}
@@ -1166,7 +1163,6 @@ const s=getSelection();
 if(s.rangeCount&&ed.contains(s.getRangeAt(0).startContainer)){S.lastRange=s.getRangeAt(0).cloneRange();syncToolbar();counts()}
 });
 ed.addEventListener("mousedown",()=>{endGroup()});
-document.addEventListener("mousemove",()=>document.body.classList.remove("typing"));
 }
 function onCopy(e){
 const s=getSelection();if(!s.rangeCount)return;
