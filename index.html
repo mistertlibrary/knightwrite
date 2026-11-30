@@ -245,7 +245,7 @@ body>*:not(.printroot){display:none!important}
 <label>Last name<input id="f-last" autocomplete="off" required maxlength="60"></label>
 <label>Class code<input id="f-code" autocomplete="off" autocapitalize="off" spellcheck="false" required maxlength="40"></label>
 <label>Teacher<input id="f-teacher" autocomplete="off" maxlength="80"></label>
-<label>Class<input id="f-class" autocomplete="off" maxlength="80"></label>
+<label>Period<input id="f-class" autocomplete="off" maxlength="80"></label>
 <p class="note" id="start-msg" role="status"></p>
 <div class="row"><button type="button" class="ghost" id="start-cancel" hidden>Cancel</button><button type="submit" class="primary" id="start-ok">Start writing</button></div>
 </form>
@@ -308,7 +308,7 @@ body>*:not(.printroot){display:none!important}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.2.1",
+version:"0.2.2",
 relay:"https://script.google.com/macros/s/AKfycbzX562wBIs1KK_3vBxS4Gy9k7vyQ86F_twBon-ITLqrmu_L_otORV-Az8wiFMFqOJIU/exec",
 attach:["pdf","docx"],
 processReport:true,
@@ -1212,7 +1212,7 @@ formatAll();
 const st=studentInfo();
 if(!ed.querySelector('[data-kw="mla-head"]')){
 const wasEmpty=isEmptyDoc();
-const lines=[st.first+" "+st.last,st.teacher,st.cls,mlaDate(new Date())].map(t=>para(t.trim(),{kw:"mla-head"}));
+const lines=[st.first+" "+st.last,st.teacher,courseName(),mlaDate(new Date())].map(t=>para(t.trim(),{kw:"mla-head"}));
 const title=para(STR.mlaTitle,{align:"center",kw:"title"});
 const body=para("",{indent:true});
 if(wasEmpty)ed.innerHTML="";
@@ -1230,7 +1230,7 @@ const st=studentInfo();
 if(!ed.querySelector('[data-kw="apa-title"]')){
 const wasEmpty=isEmptyDoc();
 const c={align:"center",kw:"apa-title"};
-const nodes=[para("",c),para("",c),para("",c),para(STR.apaTitle,{align:"center",kw:"title",bold:true}),para("",c),para((st.first+" "+st.last).trim(),c),para(CONFIG.school,c),para(st.cls,c),para(st.teacher,c),para(apaDate(new Date()),c)];
+const nodes=[para("",c),para("",c),para("",c),para(STR.apaTitle,{align:"center",kw:"title",bold:true}),para("",c),para((st.first+" "+st.last).trim(),c),para(CONFIG.school,c),para(courseName(),c),para(st.teacher,c),para(apaDate(new Date()),c)];
 nodes[3].dataset.kw="title";
 const pb=document.createElement("div");pb.className="pb";pb.contentEditable="false";
 const body=para("",{indent:true});
@@ -1298,7 +1298,6 @@ const chk=await checkCode(v.code);
 $("#start-ok").disabled=false;
 if(chk.unknown){msg.textContent=STR.badCode;$("#f-code").focus();return}
 msg.textContent="";
-if(chk.settings&&!v.cls&&chk.settings.label)v.cls=chk.settings.label;
 const changed=!S.student||S.student.code!==v.code;
 S.student=v;await DB.set("student",v);
 if(changed){try{localStorage.removeItem("kw-settings")}catch(e){}}
@@ -1459,7 +1458,7 @@ if(S.status.locked||S.status.pending)return;
 closeMenus();
 const st=studentInfo();
 const words=wordCount(ed.innerText);
-$("#sub-facts").innerHTML="<dt>Name</dt><dd>"+esc((st.first+" "+st.last).trim())+"</dd><dt>Teacher</dt><dd>"+esc(st.teacher||"")+"</dd><dt>Class</dt><dd>"+esc(st.cls||"")+"</dd><dt>Length</dt><dd>"+esc(words===1?STR.word:fmt(STR.words,{n:words}))+"</dd>"+(S.status.submissions.length?"<dt>Submission</dt><dd>Resubmission</dd>":"");
+$("#sub-facts").innerHTML="<dt>Name</dt><dd>"+esc((st.first+" "+st.last).trim())+"</dd><dt>Teacher</dt><dd>"+esc(st.teacher||"")+"</dd><dt>Period</dt><dd>"+esc(st.cls||"")+"</dd><dt>Length</dt><dd>"+esc(words===1?STR.word:fmt(STR.words,{n:words}))+"</dd>"+(S.status.submissions.length?"<dt>Submission</dt><dd>Resubmission</dd>":"");
 $("#sub-msg").textContent="";
 const go=$("#sub-go");go.disabled=false;
 if(!words){$("#sub-msg").textContent=STR.emptyDoc;go.disabled=true}
@@ -1515,6 +1514,7 @@ S.status.locked=false;await saveStatus();applyLock();ed.focus();
 
 let timerTick=0;
 function classCode(){return S.student&&S.student.code?S.student.code:""}
+function courseName(){try{const s=JSON.parse(localStorage.getItem("kw-settings")||"null");return s&&s.label?s.label:""}catch(e){return""}}
 async function fetchSettings(code){
 const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),10000);
 try{const r=await fetch(CONFIG.relay+"?instance="+encodeURIComponent(code),{cache:"no-store",redirect:"follow",signal:ctl.signal});return await r.json()}finally{clearTimeout(t)}

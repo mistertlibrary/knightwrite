@@ -172,7 +172,7 @@ function doPost(e) {
     const lines = [
       (p.resubmission ? 'Resubmission' : 'Submission') + ' from ' + name,
       'Teacher: ' + clip(st.teacher, 80),
-      'Class: ' + clip(st.cls, 80),
+      'Period: ' + clip(st.cls, 80),
       'Title: ' + clip(p.title, 200),
       'Words: ' + (Number(p.words) || 0),
       'Received: ' + when,

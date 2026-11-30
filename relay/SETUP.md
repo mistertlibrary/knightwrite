@@ -22,7 +22,7 @@ One row per class:
 | Teacher email | Where that class's submissions go. Leave blank to save to Drive only. |
 | CC | Anyone to copy on each submission. Separate addresses with commas. |
 | Drive folder | Paste a folder link to save each PDF, Word file, and process summary there. Leave blank for email only. |
-| Label | The class name. It fills the student's Class field and appears in the teacher email. |
+| Label | The course name, for example English 10. It goes on the MLA and APA heading and in the teacher email. |
 | Teacher code | The code that teacher uses on the class timer page. Keep it private. |
 | Spellcheck | Tick to turn spellcheck on for that class. |
 | Active | Untick to stop that class from submitting. |
