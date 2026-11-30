@@ -1,0 +1,187 @@
+const FALLBACK = {
+  alpha: { teacher: 'sthompson@westex.org', cc: '', folder: '', label: 'KnightWrite alpha', spellcheck: false, active: true }
+};
+const HEADERS = ['Code', 'Teacher email', 'CC', 'Drive folder', 'Label', 'Spellcheck', 'Active'];
+const CHECKS = ['Spellcheck', 'Active'];
+const MAX_CHARS = 15000000;
+const PER_MINUTE = 90;
+const TYPES = {
+  pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  rtf: 'application/rtf'
+};
+
+function setup() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('SHEET_ID');
+  let ss = null;
+  if (id) { try { ss = SpreadsheetApp.openById(id); } catch (e) { ss = null; } }
+  if (!ss) {
+    ss = SpreadsheetApp.create('KnightWrite settings');
+    const sh = ss.getSheets()[0];
+    sh.setName('Classes');
+    sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]).setFontWeight('bold');
+    const rows = Object.keys(FALLBACK).map(k => HEADERS.map(h => ({ 'Code': k, 'Teacher email': FALLBACK[k].teacher, 'CC': FALLBACK[k].cc, 'Drive folder': FALLBACK[k].folder, 'Label': FALLBACK[k].label, 'Spellcheck': FALLBACK[k].spellcheck, 'Active': FALLBACK[k].active })[h]));
+    sh.getRange(2, 1, rows.length, HEADERS.length).setValues(rows);
+    sh.setFrozenRows(1);
+    props.setProperty('SHEET_ID', ss.getId());
+  }
+  const sh = ss.getSheets()[0];
+  const have = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(h => String(h).trim());
+  HEADERS.forEach(h => {
+    if (have.indexOf(h) < 0) { have.push(h); sh.getRange(1, have.length).setValue(h).setFontWeight('bold'); }
+  });
+  CHECKS.forEach(h => sh.getRange(2, have.indexOf(h) + 1, 200, 1).insertCheckboxes());
+  sh.autoResizeColumns(1, have.length);
+  CacheService.getScriptCache().remove('settings');
+  console.log('Settings sheet: ' + ss.getUrl());
+  return ss.getUrl();
+}
+
+function classes() {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('settings');
+  if (hit) return JSON.parse(hit);
+  const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  if (!id) return FALLBACK;
+  const values = SpreadsheetApp.openById(id).getSheets()[0].getDataRange().getValues();
+  const head = values[0].map(h => String(h).trim());
+  const col = h => head.indexOf(h);
+  const cell = (r, h) => col(h) < 0 ? '' : r[col(h)];
+  const out = {};
+  values.slice(1).forEach(r => {
+    const code = String(cell(r, 'Code') || '').trim().toLowerCase();
+    if (!code) return;
+    out[code] = {
+      teacher: String(cell(r, 'Teacher email') || '').trim(),
+      cc: String(cell(r, 'CC') || '').trim(),
+      folder: String(cell(r, 'Drive folder') || '').trim(),
+      label: String(cell(r, 'Label') || '').trim() || code,
+      spellcheck: cell(r, 'Spellcheck') === true,
+      active: col('Active') < 0 ? true : cell(r, 'Active') === true
+    };
+  });
+  cache.put('settings', JSON.stringify(out), 60);
+  return out;
+}
+
+function findClass(code) {
+  const c = classes()[String(code || '').trim().toLowerCase()];
+  return c && c.active ? c : null;
+}
+
+function doGet(e) {
+  try {
+    const code = e && e.parameter && e.parameter.instance;
+    if (!code) return out({ ok: true, service: 'KnightWrite relay' });
+    const c = findClass(code);
+    if (!c) return out({ ok: false, error: 'unknown_instance' });
+    return out({ ok: true, settings: { spellcheck: c.spellcheck } });
+  } catch (err) {
+    console.error(err);
+    return out({ ok: false, error: 'server' });
+  }
+}
+
+function doPost(e) {
+  try {
+    const raw = (e && e.postData && e.postData.contents) || '';
+    if (!raw || raw.length > MAX_CHARS) return out({ ok: false, error: 'too_large' });
+    const p = JSON.parse(raw);
+    const inst = findClass(p.instance);
+    if (!inst) return out({ ok: false, error: 'unknown_instance' });
+    const to = emails(inst.teacher), cc = emails(inst.cc), folderId = folderOf(inst.folder);
+    if (!to.length && !folderId) return out({ ok: false, error: 'no_destination' });
+    const receipt = String(p.receipt || '');
+    if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(receipt)) return out({ ok: false, error: 'bad_receipt' });
+    const st = p.student || {};
+    const first = clip(st.first, 60), last = clip(st.last, 60);
+    if (!first || !last) return out({ ok: false, error: 'missing_name' });
+
+    const cache = CacheService.getScriptCache();
+    if (cache.get('r:' + receipt)) return out({ ok: true, receipt: receipt, duplicate: true });
+
+    const lock = LockService.getScriptLock();
+    lock.waitLock(5000);
+    try {
+      const key = 'n:' + p.instance + ':' + Math.floor(Date.now() / 60000);
+      const n = Number(cache.get(key) || 0);
+      if (n >= PER_MINUTE) return out({ ok: false, error: 'busy' });
+      cache.put(key, String(n + 1), 120);
+    } finally {
+      lock.releaseLock();
+    }
+    if (MailApp.getRemainingDailyQuota() < 1) return out({ ok: false, error: 'quota' });
+
+    const files = (p.files || []).slice(0, 3).filter(f => TYPES[f.type]).map(f =>
+      Utilities.newBlob(Utilities.base64Decode(String(f.data || '')), TYPES[f.type], fileName(f.name, f.type)));
+    if (!files.length) return out({ ok: false, error: 'no_files' });
+
+    const name = first + ' ' + last;
+    let saved = '';
+    if (folderId) {
+      try {
+        const folder = DriveApp.getFolderById(folderId);
+        const base = last + '_' + first + '_' + receipt;
+        files.forEach(f => folder.createFile(f.copyBlob().setName(fileName(base, f.getName().split('.').pop()))));
+        if (p.report) folder.createFile(fileName(base + '_process', 'txt'), String(p.report).slice(0, 20000), 'text/plain');
+        saved = 'Saved to Drive: ' + folder.getName();
+      } catch (err) {
+        console.error(err);
+        if (!to.length) return out({ ok: false, error: 'drive' });
+        saved = 'Not saved to Drive. Check the folder in the settings Sheet.';
+      }
+    }
+    if (!to.length) {
+      cache.put('r:' + receipt, '1', 21600);
+      return out({ ok: true, receipt: receipt });
+    }
+    const when = Utilities.formatDate(new Date(), 'America/New_York', 'MMM d, yyyy h:mm a');
+    const lines = [
+      (p.resubmission ? 'Resubmission' : 'Submission') + ' from ' + name,
+      'Teacher: ' + clip(st.teacher, 80),
+      'Class: ' + clip(st.cls, 80),
+      'Title: ' + clip(p.title, 200),
+      'Words: ' + (Number(p.words) || 0),
+      'Received: ' + when,
+      'Receipt: ' + receipt,
+      'KnightWrite ' + clip(p.version, 20) + ' (' + inst.label + ')'
+    ];
+    if (saved) lines.push(saved);
+    if (p.report) lines.push('', String(p.report).slice(0, 20000));
+    const mail = {
+      to: to.join(','),
+      subject: 'KnightWrite: ' + name + (st.cls ? ' | ' + clip(st.cls, 80) : '') + (p.resubmission ? ' (resubmission)' : ''),
+      body: lines.join('\n'),
+      attachments: files,
+      name: 'KnightWrite'
+    };
+    if (cc.length) mail.cc = cc.join(',');
+    MailApp.sendEmail(mail);
+    cache.put('r:' + receipt, '1', 21600);
+    return out({ ok: true, receipt: receipt });
+  } catch (err) {
+    console.error(err);
+    return out({ ok: false, error: 'server' });
+  }
+}
+
+function emails(v) {
+  return String(v || '').split(/[,;\s]+/).map(x => x.trim()).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).slice(0, 10);
+}
+function folderOf(v) {
+  const s = String(v || '').trim();
+  if (!s) return '';
+  const m = s.match(/folders\/([A-Za-z0-9_-]+)/) || s.match(/[?&]id=([A-Za-z0-9_-]+)/) || s.match(/^([A-Za-z0-9_-]{10,})$/);
+  return m ? m[1] : '';
+}
+function clip(v, n) {
+  return String(v == null ? '' : v).replace(/[\r\n]+/g, ' ').trim().slice(0, n);
+}
+function fileName(n, type) {
+  const base = String(n || 'document').replace(/\.[a-z]+$/i, '').replace(/[^A-Za-z0-9 _-]+/g, '').slice(0, 80) || 'document';
+  return base + '.' + type;
+}
+function out(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
