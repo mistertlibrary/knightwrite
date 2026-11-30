@@ -6,7 +6,9 @@
 <title>KnightWrite</title>
 <meta name="theme-color" content="#2f1414">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <script>(function(){try{var d=document.documentElement,p=JSON.parse(localStorage.getItem("kw-prefs")||"{}");["size","theme","font","tw"].forEach(function(k){if(p[k])d.dataset[k]=p[k]})}catch(e){}})();</script>
 <style>@font-face{font-family:"OpenDyslexic";font-weight:400;font-style:normal;font-display:swap;src:url("fonts/opendyslexic-400.woff2") format("woff2")}
 @font-face{font-family:"OpenDyslexic";font-weight:700;font-style:normal;font-display:swap;src:url("fonts/opendyslexic-700.woff2") format("woff2")}
@@ -24,7 +26,8 @@ button,select,input{font:inherit;color:inherit}
 .chrome{flex:none}
 .menubar{display:flex;align-items:center;gap:2px;padding:0 .5rem;background:var(--ox);color:#fff;position:relative;z-index:20;border-bottom:1px solid var(--line)}
 html[data-theme=contrast] .menubar{border-bottom-color:#fff}
-.wordmark{font-family:Georgia,serif;letter-spacing:.1em;padding:.45rem 1rem .45rem .3rem;border-right:1px solid rgba(255,255,255,.25);margin-right:.4rem;white-space:nowrap}
+.wordmark{display:flex;align-items:center;gap:.55rem;font-family:Georgia,serif;letter-spacing:.1em;padding:.25rem 1rem .25rem 0;border-right:1px solid rgba(255,255,255,.25);margin-right:.4rem;white-space:nowrap}
+.wordmark img{display:block;width:30px;height:30px}
 .mi{position:relative}
 .mb{background:none;border:0;color:#fff;padding:.5rem .7rem;cursor:pointer}
 .mb[aria-expanded=true],.mb:hover{background:var(--hi);color:var(--hi-ink)}
@@ -135,7 +138,7 @@ body>*:not(.printroot){display:none!important}
 <a class="skip" href="#ed">Skip to the page</a>
 <header class="chrome" id="chrome">
 <nav class="menubar" aria-label="Menus">
-<span class="wordmark">KnightWrite</span>
+<span class="wordmark"><img src="icons/logo-128.png" alt="West Essex High School Library Media Center" width="30" height="30">KnightWrite</span>
 <div class="mi"><button type="button" class="mb" data-menu="m-file" aria-haspopup="menu" aria-expanded="false">File</button>
 <div class="menu" id="m-file" role="menu" hidden>
 <button type="button" role="menuitem" data-act="newdoc">New document</button>
@@ -308,7 +311,7 @@ body>*:not(.printroot){display:none!important}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.2.2",
+version:"0.3.1",
 relay:"https://script.google.com/macros/s/AKfycbzX562wBIs1KK_3vBxS4Gy9k7vyQ86F_twBon-ITLqrmu_L_otORV-Az8wiFMFqOJIU/exec",
 attach:["pdf","docx"],
 processReport:true,
@@ -344,6 +347,14 @@ needName:"Add your first and last name.",
 timeUpTitle:"Time is up",
 timeUpText:"Finish your sentence, then submit your work.",
 needCode:"Add your class code.",
+flagBanner:"Locked because you left KnightWrite. Close and reopen KnightWrite to keep writing.",
+flagTitle:"Page locked",
+flagText:"You left KnightWrite for more than 10 seconds. Your teacher will be notified. Close and reopen KnightWrite to keep writing.",
+runningAs:"Running as: {mode}.",
+modeKiosk:"full screen (kiosk-style)",
+modeApp:"installed app window",
+modeBrowserFull:"browser, full screen",
+modeBrowser:"browser tab",
 checkingCode:"Checking your class code",
 badCode:"That class code isn't recognized. Check with your teacher.",
 badCodeSend:"Your class code isn't recognized. Fix it in File, Student information, then submit again.",
@@ -356,6 +367,7 @@ histAuto:"Autosave",
 histBeforeRestore:"Before restore",
 histBeforeNew:"Before new document",
 histSubmit:"Submitted",
+histFlag:"Flagged",
 histNone:"No saved versions yet.",
 words:"{n} words",
 word:"1 word",
@@ -418,7 +430,7 @@ const S={
 doc:{font:"times",size:12,sp:1,orient:"portrait",header:"none"},
 student:null,
 status:{locked:false,pending:null,submissions:[]},
-events:{started:0,lastInput:0,activeMs:0,pasteBlocked:0,dropBlocked:0,restores:0},
+events:{started:0,lastInput:0,activeMs:0,pasteBlocked:0,dropBlocked:0,restores:0,awayCount:0,awayMs:0,flags:0,sleeps:0},
 dirty:false,lastSnapHtml:"",undo:[],redo:[],grouping:false,groupTimer:0,lastRange:null,kwClip:null,internalDrag:false,escTab:false,updatedAt:0
 };
 const BLOCKS="P,LI";
@@ -1044,7 +1056,7 @@ landscape:()=>cmd(()=>{S.doc.orient="landscape";applyDocStyle()}),
 newdoc:()=>newDocument(),student:()=>openStart(true),
 "dl-docx":()=>download("docx"),"dl-rtf":()=>download("rtf"),"dl-pdf":()=>download("pdf"),
 history:()=>openHistory(),
-keys:()=>openDialog("#dlg-keys"),about:()=>{$("#about-text").textContent=fmt(STR.about,{version:CONFIG.version,instance:classCode()||"none"});openDialog("#dlg-about")}
+keys:()=>openDialog("#dlg-keys"),about:()=>{$("#about-text").textContent=fmt(STR.about,{version:CONFIG.version,instance:classCode()||"none"})+" "+fmt(STR.runningAs,{mode:runMode().label});openDialog("#dlg-about")}
 };
 const SAFE_WHEN_LOCKED=new Set(["find","print","dl-docx","dl-rtf","dl-pdf","history","keys","about","selectall"]);
 function run(act){closeMenus();if(S.status.locked&&!SAFE_WHEN_LOCKED.has(act))return;const f=ACT[act];if(f)f()}
@@ -1259,9 +1271,9 @@ await snapshot("new");
 await DB.clearSnaps();
 ed.innerHTML="<p><br></p>";
 S.doc={font:"times",size:12,sp:1,orient:"portrait",header:"none"};applyDocStyle();
-S.events={started:0,lastInput:0,activeMs:0,pasteBlocked:0,dropBlocked:0,restores:0};
+S.events={started:0,lastInput:0,activeMs:0,pasteBlocked:0,dropBlocked:0,restores:0,awayCount:0,awayMs:0,flags:0,sleeps:0};
 S.undo=[];S.redo=[];S.lastSnapHtml="";
-S.status={locked:false,pending:null,submissions:[]};await DB.set("status",S.status);
+S.status={locked:false,pending:null,submissions:[],flagQueue:[]};S.flagLocked=false;await DB.set("status",S.status);
 applyLock();
 changed();await saveDraft();await snapshot("start");
 ed.focus();placeCaret(ed.firstChild,false);
@@ -1387,7 +1399,7 @@ await saveDraft();
 const snaps=(await DB.snaps()).sort((a,b)=>b.t-a.t);
 list.innerHTML="";prev.innerHTML="";btn.disabled=true;
 if(!snaps.length){list.innerHTML="<li><button type='button' disabled>"+esc(STR.histNone)+"</button></li>"}
-const label={auto:STR.histAuto,start:STR.histStart,restore:STR.histBeforeRestore,new:STR.histBeforeNew,submit:STR.histSubmit};
+const label={auto:STR.histAuto,start:STR.histStart,restore:STR.histBeforeRestore,new:STR.histBeforeNew,submit:STR.histSubmit,flag:STR.histFlag};
 let chosen=null;
 snaps.forEach(sn=>{
 const li=document.createElement("li"),b=document.createElement("button");b.type="button";
@@ -1408,6 +1420,7 @@ openDialog("#dlg-history");
 }
 
 async function download(kind){
+exempt(15000);
 await saveDraft();
 const model=extractModel();
 const bytes=kind==="pdf"?buildPDF(model):kind==="docx"?buildDOCX(model):buildRTF(model);
@@ -1416,16 +1429,17 @@ const blob=new Blob([bytes],{type:mime}),url=URL.createObjectURL(blob),a=documen
 a.href=url;a.download=fileBase(model)+"."+kind;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
 function fileBase(model){const st=model.student||{};return safeName((st.last||"")+"_"+(st.first||"")+"_"+docTitle(model).slice(0,40))}
-function doPrint(){closeMenus();buildPrint(extractModel());setTimeout(()=>window.print(),50)}
+function doPrint(){exempt(5000);closeMenus();buildPrint(extractModel());setTimeout(()=>window.print(),50)}
 
 function applyLock(){
-const lk=S.status.locked;
+const lk=S.status.locked||!!S.flagLocked;
 ed.contentEditable=lk?"false":"true";
 $$("#toolbar button,#toolbar select").forEach(b=>{const a=b.dataset.act;b.disabled=lk&&!SAFE_WHEN_LOCKED.has(a)});
 $$(".menu [data-act]").forEach(b=>{b.disabled=lk&&!SAFE_WHEN_LOCKED.has(b.dataset.act)});
 $("#submitbtn").disabled=lk;
 const ban=$("#banner");
 if(S.status.pending){ban.hidden=false;$("#bannertext").textContent=STR.pendingBanner;$("#revisebtn").hidden=true;$("#st-send").textContent=STR.sendWaiting}
+else if(S.flagLocked){ban.hidden=false;$("#bannertext").textContent=STR.flagBanner;$("#revisebtn").hidden=true;$("#st-send").textContent=""}
 else if(lk){const last=S.status.submissions[S.status.submissions.length-1];ban.hidden=false;$("#bannertext").textContent=last?fmt(STR.lockedBanner,{time:dateTimeStr(last.t),receipt:last.receipt}):STR.locked;$("#revisebtn").hidden=false;$("#st-send").textContent=STR.sendSent}
 else{ban.hidden=true;$("#st-send").textContent=""}
 }
@@ -1443,6 +1457,10 @@ lines.push("Saved versions: "+snaps.length);
 lines.push("Restores from version history: "+ev.restores);
 lines.push("Blocked paste attempts: "+ev.pasteBlocked);
 lines.push("Blocked drag-and-drop attempts: "+ev.dropBlocked);
+lines.push("Left the page briefly: "+(ev.awayCount||0)+" times ("+Math.round((ev.awayMs||0)/1000)+" seconds total)");
+lines.push("Flags sent for leaving the page: "+(ev.flags||0));
+lines.push("Device asleep or screen off: "+(ev.sleeps||0)+" times");
+lines.push(fmt(STR.runningAs,{mode:runMode().label}));
 const pts=snaps.filter(s=>s.reason!=="submit");
 if(pts.length){
 lines.push("");lines.push("Word count over time:");
@@ -1466,9 +1484,7 @@ else if(!CONFIG.relay){$("#sub-msg").textContent=STR.noRelay;go.disabled=true}
 else if(!st.first||!st.last){$("#sub-msg").textContent=STR.needName;go.disabled=true}
 openDialog("#dlg-submit");
 }
-async function doSubmit(){
-const go=$("#sub-go");go.disabled=true;
-await saveDraft();
+async function buildPayload(extra){
 const model=extractModel(),receipt=receiptCode(),t=now();
 const files=[];
 const base=fileBase(model);
@@ -1476,7 +1492,13 @@ if(CONFIG.attach.includes("pdf"))files.push({name:base+".pdf",type:"pdf",data:b6
 if(CONFIG.attach.includes("docx"))files.push({name:base+".docx",type:"docx",data:b64(buildDOCX(model))});
 if(CONFIG.attach.includes("rtf"))files.push({name:base+".rtf",type:"rtf",data:b64(buildRTF(model))});
 const st=studentInfo();
-const payload={instance:classCode(),version:CONFIG.version,receipt,clientTime:new Date(t).toISOString(),resubmission:S.status.submissions.length>0,student:{first:st.first,last:st.last,teacher:st.teacher,cls:st.cls},title:docTitle(model),words:wordCount(ed.innerText),report:CONFIG.processReport?await processReport(model):"",files};
+const payload=Object.assign({instance:classCode(),version:CONFIG.version,receipt,clientTime:new Date(t).toISOString(),resubmission:S.status.submissions.length>0,student:{first:st.first,last:st.last,teacher:st.teacher,cls:st.cls},title:docTitle(model),words:wordCount(ed.innerText),report:CONFIG.processReport?await processReport(model):"",env:runMode(),files},extra||{});
+return{payload,receipt,t};
+}
+async function doSubmit(){
+const go=$("#sub-go");go.disabled=true;
+await saveDraft();
+const{payload,receipt,t}=await buildPayload();
 S.status.locked=true;S.status.pending={payload,receipt,t};
 await saveStatus();await snapshot("submit");
 applyLock();$("#dlg-submit").close();
@@ -1505,6 +1527,64 @@ notice(STR.submittedTitle,fmt(STR.submittedText,{receipt:p.receipt,time:dateTime
 S.status.pending=null;S.status.locked=false;await saveStatus();applyLock();
 notice(STR.submittedTitle,res&&res.error==="unknown_instance"?STR.badCodeSend:STR.sendError+(res&&res.error?" ("+res.error+")":""));
 }
+}
+function runMode(){
+const m=["fullscreen","standalone","minimal-ui","browser"].find(x=>matchMedia("(display-mode: "+x+")").matches)||"unknown";
+const full=!!document.fullscreenElement||(window.innerWidth>=screen.width&&window.innerHeight>=screen.height);
+const label=m==="fullscreen"||(full&&m!=="browser")?STR.modeKiosk:m==="standalone"||m==="minimal-ui"?STR.modeApp:full?STR.modeBrowserFull:STR.modeBrowser;
+return{mode:m,full,label,screen:screen.width+"x"+screen.height,window:window.innerWidth+"x"+window.innerHeight};
+}
+let away=null,exemptUntil=0,flagRetry=0,flagSending=false;
+function exempt(ms){exemptUntil=Math.max(exemptUntil,now()+ms);setTimeout(recheck,ms+50)}
+function recheck(){if(now()<exemptUntil)return;if(document.hidden||!document.hasFocus())leave()}
+function watchable(){return S.student&&S.student.code&&!S.status.locked&&!S.flagLocked&&!$("#dlg-start").open&&CONFIG.relay}
+function leave(){
+if(away||!watchable()||now()<exemptUntil)return;
+away={start:now(),perf:performance.now(),fired:false};
+away.timer=setTimeout(fireAway,10000);
+}
+function back(){
+if(!away)return;
+if(!document.hidden&&document.hasFocus()){
+clearTimeout(away.timer);
+if(!away.fired){S.events.awayCount=(S.events.awayCount||0)+1;S.events.awayMs=(S.events.awayMs||0)+(now()-away.start);saveDraft()}
+away=null;
+}
+}
+async function fireAway(){
+if(!away)return;
+const a=away;a.fired=true;
+const drift=(now()-a.start)-(performance.now()-a.perf);
+if(drift>5000){S.events.sleeps=(S.events.sleeps||0)+1;saveDraft();away=null;return}
+if(!watchable()){away=null;return}
+S.flagLocked=true;S.events.flags=(S.events.flags||0)+1;
+applyLock();
+notice(STR.flagTitle,STR.flagText);
+await saveDraft();
+const{payload}=await buildPayload({flag:{reason:"left",leftAt:new Date(a.start).toISOString(),seconds:Math.round((now()-a.start)/1000)}});
+S.status.flagQueue=(S.status.flagQueue||[]).concat([payload]);
+await saveStatus();await snapshot("flag");
+away=null;
+sendFlags();
+}
+async function sendFlags(){
+const q=S.status.flagQueue||[];if(!q.length||flagSending||!CONFIG.relay)return;
+flagSending=true;clearTimeout(flagRetry);
+const keep=[];
+for(const p of q){
+try{const r=await fetch(CONFIG.relay,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(p),redirect:"follow",cache:"no-store"});const j=await r.json();if(!(j&&(j.ok||j.error)))keep.push(p)}
+catch(e){keep.push(p)}
+}
+S.status.flagQueue=keep;await saveStatus();
+flagSending=false;
+if(keep.length)flagRetry=setTimeout(sendFlags,20000);
+}
+function initWatch(){
+document.addEventListener("visibilitychange",()=>{if(document.hidden)leave();else back()});
+window.addEventListener("blur",()=>leave());
+window.addEventListener("focus",()=>back());
+window.addEventListener("beforeprint",()=>{exemptUntil=Math.max(exemptUntil,now()+120000)});
+window.addEventListener("afterprint",()=>{exemptUntil=now()+1500;setTimeout(recheck,1600)});
 }
 async function revise(){
 if(S.status.pending)return;
@@ -1560,7 +1640,7 @@ timerTick=setTimeout(tick,1000-(Date.now()%1000)+5);
 }
 
 async function retention(){
-const subs=S.status.submissions;if(!subs.length||S.status.pending)return false;
+const subs=S.status.submissions;if(!subs.length||S.status.pending||(S.status.flagQueue||[]).length)return false;
 const lastSub=subs[subs.length-1].t;
 const lastEdit=Math.max(S.updatedAt||0,lastSub);
 if(now()-lastEdit<CONFIG.retentionDays*86400000)return false;
@@ -1570,7 +1650,7 @@ return true;
 }
 
 async function init(){
-initMenus();initEditor();initStart();initFind();syncPrefs();
+initMenus();initEditor();initStart();initFind();initWatch();syncPrefs();
 $("#keyrows").innerHTML=KEY_ROWS();
 $("#submitbtn").addEventListener("click",openSubmit);
 $("#sub-go").addEventListener("click",doSubmit);
@@ -1578,11 +1658,11 @@ $("#revisebtn").addEventListener("click",revise);
 $("#ch-case").addEventListener("click",()=>{charsUpper=!charsUpper;renderChars()});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 let draft=null,backup=null;
-try{S.student=await DB.get("student")||null;S.status=Object.assign({locked:false,pending:null,submissions:[]},await DB.get("status")||{});S.events=Object.assign(S.events,await DB.get("events")||{});draft=await DB.get("draft")}catch(e){}
+try{S.student=await DB.get("student")||null;S.status=Object.assign({locked:false,pending:null,submissions:[],flagQueue:[]},await DB.get("status")||{});S.events=Object.assign(S.events,await DB.get("events")||{});draft=await DB.get("draft")}catch(e){}
 try{backup=JSON.parse(localStorage.getItem("kw-draft-backup")||"null")}catch(e){}
 if(backup&&(!draft||backup.t>draft.t))draft=backup;
 if(draft){S.updatedAt=draft.t;S.doc=Object.assign(S.doc,draft.doc||{})}
-if(draft&&await retention()){draft=null;S.status={locked:false,pending:null,submissions:[]};S.events={started:0,lastInput:0,activeMs:0,pasteBlocked:0,dropBlocked:0,restores:0};S.doc={font:"times",size:12,sp:1,orient:"portrait",header:"none"}}
+if(draft&&await retention()){draft=null;S.status={locked:false,pending:null,submissions:[],flagQueue:[]};S.events={started:0,lastInput:0,activeMs:0,pasteBlocked:0,dropBlocked:0,restores:0,awayCount:0,awayMs:0,flags:0,sleeps:0};S.doc={font:"times",size:12,sp:1,orient:"portrait",header:"none"}}
 ed.innerHTML=draft&&draft.html?draft.html:"<p><br></p>";
 applyDocStyle();normalize();
 S.lastSnapHtml="";
@@ -1592,10 +1672,11 @@ applyLock();counts();drawBreaks();loadSettings();setSave(STR.saved);
 setInterval(()=>{if(!S.status.locked)snapshot("auto")},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){saveDraft();snapshot("auto")}});
 window.addEventListener("pagehide",()=>{try{localStorage.setItem("kw-draft-backup",JSON.stringify(draftObj()))}catch(e){}});
-window.addEventListener("online",()=>{trySend(false);loadSettings()});
+window.addEventListener("online",()=>{trySend(false);sendFlags();loadSettings()});
 setInterval(loadSettings,60000);
 window.addEventListener("resize",()=>{clearTimeout(layoutTimer);layoutTimer=setTimeout(drawBreaks,200)});
 if(S.status.pending)trySend(false);
+if((S.status.flagQueue||[]).length)sendFlags();
 if(!S.student||!S.student.code)openStart(false);else{ed.focus();placeCaret(ed.lastElementChild||ed,true)}
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(drawBreaks);
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});

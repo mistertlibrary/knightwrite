@@ -32,6 +32,10 @@ For one managed Chromebook in a test organizational unit. Run every check in kio
 | 18 | Timer | On another device, open teacher.html, start 2 minutes | Countdown appears on the Chromebook within a minute; notice at zero; survives relaunch |
 | 19 | Retention | Leave a submitted draft for seven days | Draft and history clear on the next launch |
 | 20 | Update | Push a new version, relaunch twice | New version number in About |
+| 21 | Running mode | Tools, About KnightWrite | Reads "Running as: full screen (kiosk-style)." Note the exact line either way |
+| 22 | Sleep | Mid-draft, close the lid for one minute, reopen | No flag email; page still editable |
+| 23 | Sign out | Sign out mid-draft without submitting | No flag email; draft returns on relaunch |
+| 24 | Flag outside kiosk | Open the site in a normal Chrome tab, switch tabs for 15 seconds | Flag email arrives marked "browser tab"; page locks; reopening unlocks |
 
 ## Record
 

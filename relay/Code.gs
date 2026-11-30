@@ -154,7 +154,7 @@ function doPost(e) {
     if (folderId) {
       try {
         const folder = DriveApp.getFolderById(folderId);
-        const base = last + '_' + first + '_' + receipt;
+        const base = last + '_' + first + '_' + receipt + (p.flag ? '_FLAG' : '');
         files.forEach(f => folder.createFile(f.copyBlob().setName(fileName(base, f.getName().split('.').pop()))));
         if (p.report) folder.createFile(fileName(base + '_process', 'txt'), String(p.report).slice(0, 20000), 'text/plain');
         saved = 'Saved to Drive: ' + folder.getName();
@@ -169,21 +169,29 @@ function doPost(e) {
       return out({ ok: true, receipt: receipt });
     }
     const when = Utilities.formatDate(new Date(), 'America/New_York', 'MMM d, yyyy h:mm a');
-    const lines = [
-      (p.resubmission ? 'Resubmission' : 'Submission') + ' from ' + name,
+    const env = p.env && p.env.label ? clip(p.env.label, 60) + ' (display mode ' + clip(p.env.mode, 20) + ', window ' + clip(p.env.window, 20) + ', screen ' + clip(p.env.screen, 20) + ')' : 'unknown';
+    const flagLines = p.flag ? [
+      'FLAG: ' + name + ' left the KnightWrite page for more than 10 seconds.',
+      'Left at: ' + Utilities.formatDate(new Date(p.flag.leftAt || Date.now()), 'America/New_York', 'MMM d, yyyy h:mm:ss a'),
+      'The page locked. The attached files show the work as it stood.',
+      ''
+    ] : [];
+    const lines = flagLines.concat([
+      (p.flag ? 'Flag' : p.resubmission ? 'Resubmission' : 'Submission') + ' from ' + name,
       'Teacher: ' + clip(st.teacher, 80),
       'Period: ' + clip(st.cls, 80),
       'Title: ' + clip(p.title, 200),
       'Words: ' + (Number(p.words) || 0),
       'Received: ' + when,
       'Receipt: ' + receipt,
+      'Running as: ' + env,
       'KnightWrite ' + clip(p.version, 20) + ' (' + inst.label + ')'
-    ];
+    ]);
     if (saved) lines.push(saved);
     if (p.report) lines.push('', String(p.report).slice(0, 20000));
     const mail = {
       to: to.join(','),
-      subject: 'KnightWrite: ' + name + (st.cls ? ' | ' + clip(st.cls, 80) : '') + (p.resubmission ? ' (resubmission)' : ''),
+      subject: (p.flag ? 'KnightWrite flag: left the page | ' : 'KnightWrite: ') + name + (st.cls ? ' | ' + clip(st.cls, 80) : '') + (!p.flag && p.resubmission ? ' (resubmission)' : ''),
       body: lines.join('\n'),
       attachments: files,
       name: 'KnightWrite'
