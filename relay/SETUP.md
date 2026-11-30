@@ -18,17 +18,22 @@ One row per class:
 
 | Column | Meaning |
 |---|---|
-| Code | The class code KnightWrite uses. The alpha uses `alpha`. |
+| Code | The class code students type on KnightWrite's welcome screen. Letters and numbers; capitals don't matter. |
 | Teacher email | Where that class's submissions go. Leave blank to save to Drive only. |
 | CC | Anyone to copy on each submission. Separate addresses with commas. |
 | Drive folder | Paste a folder link to save each PDF, Word file, and process summary there. Leave blank for email only. |
-| Label | A name for the class, shown in the teacher email. |
+| Label | The class name. It fills the student's Class field and appears in the teacher email. |
+| Teacher code | The code that teacher uses on the class timer page. Keep it private. |
 | Spellcheck | Tick to turn spellcheck on for that class. |
 | Active | Untick to stop that class from submitting. |
 
 Changes reach each Chromebook the next time KnightWrite opens, or within a few minutes while it is open. If a Chromebook is offline, it keeps the last setting it received. Only people you share the Sheet with can change it.
 
 Drive files are named last name, first name, and receipt, for example `Lovelace_Ada_K7QM-3XRA.pdf`. They are created by your account, so share the folder with the colleague who teaches the class. If a folder can't be reached, the email still goes out with a note; with no email set, the student is told the submission failed.
+
+## Class timer
+
+Teachers open https://mistertlibrary.github.io/knightwrite/teacher.html in any browser, enter the class code and their teacher code, and start, extend, or stop the timer. Every student in that class sees it within a minute. After ten wrong teacher codes in a row, that class's timer page locks for ten minutes.
 
 ## What the relay enforces
 

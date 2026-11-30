@@ -1,7 +1,9 @@
 const FALLBACK = {
-  alpha: { teacher: 'sthompson@westex.org', cc: '', folder: '', label: 'KnightWrite alpha', spellcheck: false, active: true }
+  alpha: { teacher: 'sthompson@westex.org', cc: '', folder: '', label: 'KnightWrite alpha', teacherCode: '', spellcheck: false, active: true }
 };
-const HEADERS = ['Code', 'Teacher email', 'CC', 'Drive folder', 'Label', 'Spellcheck', 'Active'];
+const HEADERS = ['Code', 'Teacher email', 'CC', 'Drive folder', 'Label', 'Teacher code', 'Spellcheck', 'Active'];
+const MAX_TIMER_MS = 6 * 3600000;
+const MAX_FAILS = 10;
 const CHECKS = ['Spellcheck', 'Active'];
 const MAX_CHARS = 15000000;
 const PER_MINUTE = 90;
@@ -21,7 +23,7 @@ function setup() {
     const sh = ss.getSheets()[0];
     sh.setName('Classes');
     sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]).setFontWeight('bold');
-    const rows = Object.keys(FALLBACK).map(k => HEADERS.map(h => ({ 'Code': k, 'Teacher email': FALLBACK[k].teacher, 'CC': FALLBACK[k].cc, 'Drive folder': FALLBACK[k].folder, 'Label': FALLBACK[k].label, 'Spellcheck': FALLBACK[k].spellcheck, 'Active': FALLBACK[k].active })[h]));
+    const rows = Object.keys(FALLBACK).map(k => HEADERS.map(h => ({ 'Code': k, 'Teacher email': FALLBACK[k].teacher, 'CC': FALLBACK[k].cc, 'Drive folder': FALLBACK[k].folder, 'Label': FALLBACK[k].label, 'Teacher code': FALLBACK[k].teacherCode, 'Spellcheck': FALLBACK[k].spellcheck, 'Active': FALLBACK[k].active })[h]));
     sh.getRange(2, 1, rows.length, HEADERS.length).setValues(rows);
     sh.setFrozenRows(1);
     props.setProperty('SHEET_ID', ss.getId());
@@ -57,6 +59,7 @@ function classes() {
       cc: String(cell(r, 'CC') || '').trim(),
       folder: String(cell(r, 'Drive folder') || '').trim(),
       label: String(cell(r, 'Label') || '').trim() || code,
+      teacherCode: String(cell(r, 'Teacher code') || '').trim(),
       spellcheck: cell(r, 'Spellcheck') === true,
       active: col('Active') < 0 ? true : cell(r, 'Active') === true
     };
@@ -70,17 +73,45 @@ function findClass(code) {
   return c && c.active ? c : null;
 }
 
+function timerEnd(code) {
+  const v = Number(PropertiesService.getScriptProperties().getProperty('timer:' + code) || 0);
+  return v > Date.now() - 3600000 ? v : 0;
+}
+
 function doGet(e) {
   try {
     const code = e && e.parameter && e.parameter.instance;
     if (!code) return out({ ok: true, service: 'KnightWrite relay' });
-    const c = findClass(code);
+    const key = String(code).trim().toLowerCase();
+    const c = findClass(key);
     if (!c) return out({ ok: false, error: 'unknown_instance' });
-    return out({ ok: true, settings: { spellcheck: c.spellcheck } });
+    return out({ ok: true, settings: { spellcheck: c.spellcheck, label: c.label, timerEnd: timerEnd(key) }, now: Date.now() });
   } catch (err) {
     console.error(err);
     return out({ ok: false, error: 'server' });
   }
+}
+
+function teacherAction(p) {
+  const key = String(p.instance || '').trim().toLowerCase();
+  const c = findClass(key);
+  if (!c) return out({ ok: false, error: 'unknown_instance' });
+  if (!c.teacherCode) return out({ ok: false, error: 'no_teacher_code' });
+  const cache = CacheService.getScriptCache();
+  const failKey = 'f:' + key;
+  const fails = Number(cache.get(failKey) || 0);
+  if (fails >= MAX_FAILS) return out({ ok: false, error: 'locked' });
+  if (String(p.code || '').trim() !== c.teacherCode) {
+    cache.put(failKey, String(fails + 1), 600);
+    return out({ ok: false, error: 'bad_code' });
+  }
+  const props = PropertiesService.getScriptProperties();
+  if (p.action === 'timer') {
+    const end = Number(p.endAt) || 0;
+    if (end && (end < Date.now() || end > Date.now() + MAX_TIMER_MS)) return out({ ok: false, error: 'bad_time' });
+    if (end) props.setProperty('timer:' + key, String(end)); else props.deleteProperty('timer:' + key);
+  }
+  return out({ ok: true, label: c.label, timerEnd: timerEnd(key), now: Date.now() });
 }
 
 function doPost(e) {
@@ -88,6 +119,7 @@ function doPost(e) {
     const raw = (e && e.postData && e.postData.contents) || '';
     if (!raw || raw.length > MAX_CHARS) return out({ ok: false, error: 'too_large' });
     const p = JSON.parse(raw);
+    if (p.action === 'teacher' || p.action === 'timer') return teacherAction(p);
     const inst = findClass(p.instance);
     if (!inst) return out({ ok: false, error: 'unknown_instance' });
     const to = emails(inst.teacher), cc = emails(inst.cc), folderId = folderOf(inst.folder);
@@ -104,7 +136,7 @@ function doPost(e) {
     const lock = LockService.getScriptLock();
     lock.waitLock(5000);
     try {
-      const key = 'n:' + p.instance + ':' + Math.floor(Date.now() / 60000);
+      const key = 'n:' + String(p.instance).trim().toLowerCase() + ':' + Math.floor(Date.now() / 60000);
       const n = Number(cache.get(key) || 0);
       if (n >= PER_MINUTE) return out({ ok: false, error: 'busy' });
       cache.put(key, String(n + 1), 120);

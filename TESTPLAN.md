@@ -12,9 +12,9 @@ For one managed Chromebook in a test organizational unit. Run every check in kio
 
 | # | Check | How | Pass |
 |---|---|---|---|
-| 1 | Launch | Start KnightWrite from the sign-in screen Apps menu | Opens full screen to the welcome form |
+| 1 | Launch | Start KnightWrite from the sign-in screen Apps menu | Opens full screen to the welcome form; a wrong class code is refused |
 | 2 | Lockdown | Try Ctrl+T, Ctrl+N, Alt+Tab, Ctrl+L, and the launcher key | Nothing opens outside KnightWrite |
-| 3 | Exit | Use the agreed exit method | Returns to the sign-in screen |
+| 3 | Exit | Sign out | Returns to the sign-in screen; draft is still there on relaunch |
 | 4 | Autosave | Type, wait 2 seconds, exit kiosk, relaunch | Text and formatting return |
 | 5 | Crash recovery | Type, then hold the power button to force off; restart and relaunch | Text from before the shutdown returns |
 | 6 | Restart storage | Restart the Chromebook normally and relaunch | Draft, student info, and version history return |
@@ -29,7 +29,7 @@ For one managed Chromebook in a test organizational unit. Run every check in kio
 | 15 | Fonts | Choose Times New Roman, Arial, Courier New | Each displays; PDF line breaks match the screen |
 | 16 | Dyslexic font | Accessibility, Typeface on screen, Dyslexic | OpenDyslexic displays |
 | 17 | Screen reader | Turn on ChromeVox | Menus, toolbar, and dialogs are announced |
-| 18 | Timer | Tools, Timer, teacher passphrase, 2 minutes | Countdown shows; notice at zero; survives relaunch |
+| 18 | Timer | On another device, open teacher.html, start 2 minutes | Countdown appears on the Chromebook within a minute; notice at zero; survives relaunch |
 | 19 | Retention | Leave a submitted draft for seven days | Draft and history clear on the next launch |
 | 20 | Update | Push a new version, relaunch twice | New version number in About |
 

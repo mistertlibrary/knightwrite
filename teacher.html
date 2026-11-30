@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Class timer | KnightWrite</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#ebe8e3;color:#2f1414;font:16px/1.5 system-ui,"Segoe UI",Roboto,sans-serif}
+header{background:#2f1414;color:#fff;text-align:center;padding:.7rem 1rem;font-family:Georgia,serif;letter-spacing:.1em;border-bottom:3px solid #c52122}
+main{max-width:26rem;margin:2.5rem auto;background:#fff;padding:1.6rem 1.8rem;box-shadow:0 8px 24px rgba(47,20,20,.1)}
+h1{font-family:Georgia,serif;font-weight:400;text-align:center;font-size:1.5rem;margin:0 0 1rem}
+label{display:block;margin:.7rem 0;font-weight:600}
+input{display:block;width:100%;margin-top:.25rem;padding:.5rem .6rem;border:1px solid #d8d2ca;border-radius:4px;font:inherit;font-weight:400}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}
+button{font:inherit;padding:.5rem 1rem;border:1px solid #d8d2ca;border-radius:4px;background:#f4f1ec;color:#2f1414;cursor:pointer}
+button.primary{background:#c52122;border-color:#c52122;color:#fff}
+button:disabled{opacity:.5;cursor:default}
+.note{min-height:1.4em;color:#6b5a5a;margin:.6rem 0 0}
+.big{font-size:2.4rem;text-align:center;font-variant-numeric:tabular-nums;margin:.4rem 0;font-family:Georgia,serif}
+.cls{text-align:center;color:#6b5a5a;margin:0}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid #c52122;outline-offset:2px}
+</style>
+</head>
+<body>
+<header>KnightWrite</header>
+<main>
+<h1>Class timer</h1>
+<form id="unlock">
+<label>Class code<input id="code" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+<label>Teacher code<input id="tcode" type="password" autocomplete="off" required></label>
+<div class="row"><button type="submit" class="primary" id="go">Open</button></div>
+<p class="note" id="msg" role="status"></p>
+</form>
+<section id="panel" hidden>
+<p class="cls" id="cls"></p>
+<p class="big" id="left" aria-live="polite"></p>
+<label>Minutes<input id="min" type="number" min="1" max="360" value="40"></label>
+<div class="row"><button type="button" class="primary" id="start">Start</button><button type="button" id="add">Add 5 minutes</button><button type="button" id="stop">Stop</button></div>
+<p class="note" id="pmsg" role="status"></p>
+</section>
+</main>
+<script>
+(function(){
+"use strict";
+const RELAY="https://script.google.com/macros/s/AKfycbzX562wBIs1KK_3vBxS4Gy9k7vyQ86F_twBon-ITLqrmu_L_otORV-Az8wiFMFqOJIU/exec";
+const T={checking:"Checking",unknown:"That class code isn't recognized.",bad:"That teacher code doesn't match.",locked:"Too many tries. Wait ten minutes and try again.",none:"This class has no teacher code yet. Ask the KnightWrite administrator.",offline:"Can't reach KnightWrite. Check your connection.",notRunning:"Not running",saved:"Saved. Students see the change within a minute.",tooLong:"Choose up to 360 minutes."};
+const $=s=>document.querySelector(s);
+let code="",tcode="",end=0,off=0,tick=0,poll=0;
+async function post(body){const r=await fetch(RELAY,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body),redirect:"follow",cache:"no-store"});return r.json()}
+function err(e){return{unknown_instance:T.unknown,bad_code:T.bad,locked:T.locked,no_teacher_code:T.none,bad_time:T.tooLong}[e]||T.offline}
+function mmss(ms){const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0")}
+function show(){clearTimeout(tick);const now=Date.now()+off;if(!end||end<=now){$("#left").textContent=end?"0:00":T.notRunning;return}$("#left").textContent=mmss(end-now);tick=setTimeout(show,1000-(Date.now()%1000)+5)}
+function take(j){off=(j.now||Date.now())-Date.now();end=j.timerEnd||0;show()}
+async function refresh(){try{const r=await fetch(RELAY+"?instance="+encodeURIComponent(code),{cache:"no-store",redirect:"follow"});const j=await r.json();if(j&&j.ok){off=(j.now||Date.now())-Date.now();end=j.settings.timerEnd||0;show()}}catch(e){}}
+$("#unlock").addEventListener("submit",async e=>{
+e.preventDefault();
+const c=$("#code").value.trim().toLowerCase(),t=$("#tcode").value;
+if(!c||!t)return;
+$("#msg").textContent=T.checking;$("#go").disabled=true;
+let j=null;try{j=await post({action:"teacher",instance:c,code:t})}catch(x){j=null}
+$("#go").disabled=false;
+if(!j||!j.ok){$("#msg").textContent=err(j&&j.error);return}
+code=c;tcode=t;$("#tcode").value="";$("#msg").textContent="";
+$("#unlock").hidden=true;$("#panel").hidden=false;$("#cls").textContent=j.label||c;take(j);
+clearInterval(poll);poll=setInterval(refresh,30000);$("#min").focus();
+});
+async function setEnd(v){
+$("#pmsg").textContent=T.checking;
+let j=null;try{j=await post({action:"timer",instance:code,code:tcode,endAt:v})}catch(x){j=null}
+if(!j||!j.ok){$("#pmsg").textContent=err(j&&j.error);return}
+take(j);$("#pmsg").textContent=T.saved;
+}
+$("#start").addEventListener("click",()=>{const m=parseInt($("#min").value,10);if(!(m>=1&&m<=360)){$("#pmsg").textContent=T.tooLong;return}setEnd(Date.now()+off+m*60000)});
+$("#add").addEventListener("click",()=>{const now=Date.now()+off;const base=end>now?end:now;if(base+300000>now+21600000){$("#pmsg").textContent=T.tooLong;return}setEnd(base+300000)});
+$("#stop").addEventListener("click",()=>setEnd(0));
+})();
+</script>
+</body>
+</html>
