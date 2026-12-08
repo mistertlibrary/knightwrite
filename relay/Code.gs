@@ -14,6 +14,7 @@ const TYPES = {
 };
 
 function setup() {
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   const props = PropertiesService.getScriptProperties();
   const id = props.getProperty('SHEET_ID');
   let ss = null;
@@ -46,18 +47,21 @@ function classes() {
   if (hit) return JSON.parse(hit);
   const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
   if (!id) return FALLBACK;
-  const values = SpreadsheetApp.openById(id).getSheets()[0].getDataRange().getValues();
+  const range = SpreadsheetApp.openById(id).getSheets()[0].getDataRange();
+  const values = range.getValues();
+  let rich = null;
+  try { rich = range.getRichTextValues(); } catch (e) { rich = null; }
   const head = values[0].map(h => String(h).trim());
   const col = h => head.indexOf(h);
   const cell = (r, h) => col(h) < 0 ? '' : r[col(h)];
   const out = {};
-  values.slice(1).forEach(r => {
+  values.slice(1).forEach((r, i) => {
     const code = String(cell(r, 'Code') || '').trim().toLowerCase();
     if (!code) return;
     out[code] = {
       teacher: String(cell(r, 'Teacher email') || '').trim(),
       cc: String(cell(r, 'CC') || '').trim(),
-      folder: String(cell(r, 'Drive folder') || '').trim(),
+      folder: folderCell(r, rich ? rich[i + 1] : null, col('Drive folder')),
       label: String(cell(r, 'Label') || '').trim() || code,
       teacherCode: String(cell(r, 'Teacher code') || '').trim(),
       spellcheck: cell(r, 'Spellcheck') === true,
@@ -123,6 +127,7 @@ function doPost(e) {
     const inst = findClass(p.instance);
     if (!inst) return out({ ok: false, error: 'unknown_instance' });
     const to = emails(inst.teacher), cc = emails(inst.cc), folderId = folderOf(inst.folder);
+    const folderBad = inst.folder && !folderId;
     if (!to.length && !folderId) return out({ ok: false, error: 'no_destination' });
     const receipt = String(p.receipt || '');
     if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(receipt)) return out({ ok: false, error: 'bad_receipt' });
@@ -187,6 +192,7 @@ function doPost(e) {
       'Running as: ' + env,
       'KnightWrite ' + clip(p.version, 20) + ' (' + inst.label + ')'
     ]);
+    if (folderBad) saved = 'Not saved to Drive. The Drive folder cell in the settings Sheet has no folder link.';
     if (saved) lines.push(saved);
     if (p.report) lines.push('', String(p.report).slice(0, 20000));
     const mail = {
@@ -204,6 +210,35 @@ function doPost(e) {
     console.error(err);
     return out({ ok: false, error: 'server' });
   }
+}
+
+function folderCell(row, richRow, c) {
+  if (c < 0) return '';
+  const text = String(row[c] || '').trim();
+  if (folderOf(text)) return text;
+  const rt = richRow && richRow[c];
+  if (rt) {
+    if (rt.getLinkUrl && rt.getLinkUrl()) return rt.getLinkUrl();
+    const runs = rt.getRuns ? rt.getRuns() : [];
+    for (let k = 0; k < runs.length; k++) { const u = runs[k].getLinkUrl && runs[k].getLinkUrl(); if (u) return u; }
+  }
+  return text;
+}
+
+function checkFolders() {
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
+  CacheService.getScriptCache().remove('settings');
+  const all = classes();
+  const lines = Object.keys(all).map(code => {
+    const c = all[code];
+    if (!c.folder) return code + ': no Drive folder set';
+    const id = folderOf(c.folder);
+    if (!id) return code + ': the Drive folder cell has no folder link (it reads "' + c.folder + '")';
+    try { return code + ': OK, saving to "' + DriveApp.getFolderById(id).getName() + '"'; }
+    catch (e) { return code + ': folder link found, but the script cannot open it (' + e.message + ')'; }
+  });
+  lines.forEach(l => console.log(l));
+  return lines.join('\n');
 }
 
 function emails(v) {

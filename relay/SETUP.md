@@ -29,6 +29,8 @@ One row per class:
 
 Changes reach each Chromebook the next time KnightWrite opens, or within a few minutes while it is open. If a Chromebook is offline, it keeps the last setting it received. Only people you share the Sheet with can change it.
 
+To check every class's folder, choose `checkFolders` in the function menu and click **Run**. The execution log lists each class code and whether the script can save there. Paste links as plain links or as chips; either works.
+
 Drive files are named last name, first name, and receipt, for example `Lovelace_Ada_K7QM-3XRA.pdf`. They are created by your account, so share the folder with the colleague who teaches the class. If a folder can't be reached, the email still goes out with a note; with no email set, the student is told the submission failed.
 
 ## Class timer
