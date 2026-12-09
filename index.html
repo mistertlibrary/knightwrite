@@ -244,8 +244,8 @@ body>*:not(.printroot){display:none!important}
 
 <dialog id="dlg-start" aria-labelledby="start-h">
 <form method="dialog" id="startform">
-<h2 id="start-h">Welcome to KnightWrite</h2>
-<p>Enter your information. It appears on your paper and on your submission.</p>
+<h2 id="start-h">Welcome to KnightWrite!</h2>
+<p>Enter your information. It can appear on your paper and will appear with your submitted work.</p>
 <label>Class code<input id="f-code" autocomplete="off" autocapitalize="off" spellcheck="false" required maxlength="40"></label>
 <div id="names-typed">
 <label>First name<input id="f-first" autocomplete="off" maxlength="60"></label>
@@ -319,7 +319,7 @@ body>*:not(.printroot){display:none!important}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.4.0",
+version:"0.4.1",
 relay:"https://script.google.com/macros/s/AKfycbw6YgoR8bXv5SPc5B6EduzRUfkN40ND1nMzAjhpauvzTu_yC10rhKzjEf4mS9zre3nC/exec",
 attach:["pdf","docx"],
 processReport:true,
@@ -330,49 +330,49 @@ retentionDays:7
 const STR={
 saved:"Saved",
 saving:"Saving",
-saveFailed:"Could not save. Keep this page open.",
-pasteBlocked:"Paste works only with text copied inside KnightWrite.",
-dropBlocked:"Only text from inside KnightWrite can be dragged in.",
-locked:"Submitted",
+saveFailed:"Can't save! Keep this page open.",
+pasteBlocked:"You can only paste text copied from your original work in KnightWrite.",
+dropBlocked:"You can only drag text from your original work in KnightWrite.",
+locked:"Submitted!",
 lockedBanner:"Submitted {time}. Receipt {receipt}.",
-pendingBanner:"Waiting to send. Your work is saved and will send when the connection returns.",
+pendingBanner:"Waiting to send! Your work is saved and will send once connectivity is restored.",
 sendWaiting:"Waiting to send",
 sendSent:"Sent",
 newTitle:"Start a new document?",
-newText:"This clears the page and its version history. This cannot be undone.",
+newText:"This clears the page and its version history. This cannot be undone. Are you sure you want to proceed?",
 restoreTitle:"Restore this version?",
 restoreText:"Your current page will be saved in version history first.",
 reviseTitle:"Revise and resubmit?",
-reviseText:"Your page will unlock. Submit again when you finish revising.",
-noRelay:"Submission is not set up yet. Tell your teacher.",
-sendError:"Your teacher's inbox did not accept the submission. Tell your teacher.",
+reviseText:"Your page will unlock. Be sure to submit again when you finish revising.",
+noRelay:"Submission isn't set up for this code. Tell your teacher.",
+sendError:"Your teacher's inbox did not receive your submission. Tell your teacher.",
 submittedTitle:"Submitted",
-submittedText:"Your receipt is {receipt}. Sent {time}.",
-queuedTitle:"Saved for sending",
-queuedText:"There is no connection right now. Your receipt is {receipt}. KnightWrite will send your work as soon as the connection returns. Keep this device on.",
-emptyDoc:"Your page is empty.",
+submittedText:"Your receipt is {receipt}; sent {time}.",
+queuedTitle:"You're offline, but your work is saved for subsequent sending!",
+queuedText:"You're offline! Your receipt is {receipt}. KnightWrite will send your work as soon as your connection returns. Keep this device on.",
+emptyDoc:"Your page is empty. Whatcha doin', pardner?",
 needName:"Add your first and last name.",
-timeUpTitle:"Time is up",
+timeUpTitle:"Time's up!",
 timeUpText:"Finish your sentence, then submit your work.",
 needCode:"Add your class code.",
-flagBanner:"Locked because you left KnightWrite. Close and reopen KnightWrite to keep writing.",
-flagTitle:"Page locked",
-flagText:"You left KnightWrite for more than 10 seconds. Your teacher will be notified. Close and reopen KnightWrite to keep writing.",
+flagBanner:"Locked because you left KnightWrite! Close and reopen KnightWrite to keep writing.",
+flagTitle:"Page locked!",
+flagText:"You left KnightWrite for more than 10 seconds. Whatcha doin', pardner? Your teacher will be notified. Close and reopen KnightWrite to keep writing.",
 runningAs:"Running as: {mode}.",
 modeKiosk:"full screen (kiosk-style)",
 modeApp:"installed app window",
 modeBrowserFull:"browser, full screen",
 modeBrowser:"browser tab",
-checkingCode:"Checking your class code",
+checkingCode:"Checking your class code...",
 chooseName:"Choose your name",
-needPick:"Choose your name.",
+needPick:"Choose your name!",
 needPin:"Enter your 6-digit PIN.",
-checkingName:"Checking your name",
+checkingName:"Checking your name...",
 badPin:"That PIN doesn't match. Check your PIN slip.",
 lockedPin:"Too many tries. Wait 10 minutes, then try again.",
 notOnRoster:"Your name isn't on this class list. Tell your teacher.",
 offlineStart:"No connection. Connect to Wi-Fi, then try again.",
-authSend:"Your name or PIN needs checking. Enter it again in File, Student information, then submit again.",
+authSend:"Your name or PIN is no longer valid. Enter it again in File, Student information, then submit again.",
 badCode:"That class code isn't recognized. Check with your teacher.",
 badCodeSend:"Your class code isn't recognized. Fix it in File, Student information, then submit again.",
 findNone:"No matches.",
@@ -392,7 +392,7 @@ chars:"{n} characters",
 selWords:"{n} selected",
 pages:"Page count: {n}",
 online:"",
-about:"KnightWrite {version}, alpha. A word processor for West Essex High School students. Class code: {instance}."
+about:"KnightWrite {version}, alpha. A word processor for West Essex High School students that friendzones the internet. Class code: {instance}."
 };
 const KEYS=[
 ["Bold","Ctrl+B"],["Italic","Ctrl+I"],["Underline","Ctrl+U"],
