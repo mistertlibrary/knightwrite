@@ -311,7 +311,7 @@ body>*:not(.printroot){display:none!important}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.3.2",
+version:"0.3.3",
 relay:"https://script.google.com/macros/s/AKfycbw6YgoR8bXv5SPc5B6EduzRUfkN40ND1nMzAjhpauvzTu_yC10rhKzjEf4mS9zre3nC/exec",
 attach:["pdf","docx"],
 processReport:true,
@@ -1059,7 +1059,7 @@ history:()=>openHistory(),
 keys:()=>openDialog("#dlg-keys"),about:()=>{$("#about-text").textContent=fmt(STR.about,{version:CONFIG.version,instance:classCode()||"none"})+" "+fmt(STR.runningAs,{mode:runMode().label});openDialog("#dlg-about")}
 };
 const SAFE_WHEN_LOCKED=new Set(["find","print","dl-docx","dl-rtf","dl-pdf","history","keys","about","selectall"]);
-function run(act){closeMenus();if(S.status.locked&&!SAFE_WHEN_LOCKED.has(act))return;const f=ACT[act];if(f)f()}
+function run(act){closeMenus();if(S.status.locked&&!SAFE_WHEN_LOCKED.has(act)&&act!=="newdoc")return;const f=ACT[act];if(f)f()}
 
 function closeMenus(){$$(".menu").forEach(m=>{m.hidden=true});$$(".mb").forEach(b=>b.setAttribute("aria-expanded","false"))}
 function openMenu(btn,focusFirst){
@@ -1266,6 +1266,7 @@ if(!b.style.textIndent&&!b.style.marginLeft)b.style.textIndent="0.5in";
 }
 
 async function newDocument(){
+if(S.status.pending||S.flagLocked)return;
 if(!await confirmBox(STR.newTitle,STR.newText))return;
 await snapshot("new");
 await DB.clearSnaps();
@@ -1435,7 +1436,8 @@ function applyLock(){
 const lk=S.status.locked||!!S.flagLocked;
 ed.contentEditable=lk?"false":"true";
 $$("#toolbar button,#toolbar select").forEach(b=>{const a=b.dataset.act;b.disabled=lk&&!SAFE_WHEN_LOCKED.has(a)});
-$$(".menu [data-act]").forEach(b=>{b.disabled=lk&&!SAFE_WHEN_LOCKED.has(b.dataset.act)});
+const canNew=!S.status.pending&&!S.flagLocked;
+$$(".menu [data-act]").forEach(b=>{const a=b.dataset.act;b.disabled=a==="newdoc"?!canNew:lk&&!SAFE_WHEN_LOCKED.has(a)});
 $("#submitbtn").disabled=lk;
 const ban=$("#banner");
 if(S.status.pending){ban.hidden=false;$("#bannertext").textContent=STR.pendingBanner;$("#revisebtn").hidden=true;$("#st-send").textContent=STR.sendWaiting}

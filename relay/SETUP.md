@@ -31,7 +31,7 @@ Changes reach each Chromebook the next time KnightWrite opens, or within a few m
 
 To check every class's folder, choose `checkFolders` in the function menu and click **Run**. The execution log lists each class code and whether the script can save there. Paste links as plain links or as chips; either works.
 
-Drive files are named last name, first name, and receipt, for example `Lovelace_Ada_K7QM-3XRA.pdf`. They are created by your account, so share the folder with the colleague who teaches the class. If a folder can't be reached, the email still goes out with a note; with no email set, the student is told the submission failed.
+Each student gets a folder inside the class folder, named last name, first name (`Lovelace, Ada`). Files inside are named by date, time, title, and receipt, for example `2026-12-09 10.42 My Essay (K7QM-3XRA).pdf`; flags add `FLAG` after the time. Email attachments read `Lovelace, Ada - My Essay.pdf`. A folder is matched on the name the student types, so a misspelled name makes a second folder. They are created by your account, so share the folder with the colleague who teaches the class. If a folder can't be reached, the email still goes out with a note; with no email set, the student is told the submission failed.
 
 ## Class timer
 

@@ -150,19 +150,23 @@ function doPost(e) {
     }
     if (MailApp.getRemainingDailyQuota() < 1) return out({ ok: false, error: 'quota' });
 
+    const title = cleanName(p.title, 60) || 'Untitled';
+    const person = cleanName(last + ', ' + first, 80);
     const files = (p.files || []).slice(0, 3).filter(f => TYPES[f.type]).map(f =>
-      Utilities.newBlob(Utilities.base64Decode(String(f.data || '')), TYPES[f.type], fileName(f.name, f.type)));
+      Utilities.newBlob(Utilities.base64Decode(String(f.data || '')), TYPES[f.type], person + ' - ' + title + '.' + f.type));
     if (!files.length) return out({ ok: false, error: 'no_files' });
 
     const name = first + ' ' + last;
     let saved = '';
     if (folderId) {
       try {
-        const folder = DriveApp.getFolderById(folderId);
-        const base = last + '_' + first + '_' + receipt + (p.flag ? '_FLAG' : '');
-        files.forEach(f => folder.createFile(f.copyBlob().setName(fileName(base, f.getName().split('.').pop()))));
-        if (p.report) folder.createFile(fileName(base + '_process', 'txt'), String(p.report).slice(0, 20000), 'text/plain');
-        saved = 'Saved to Drive: ' + folder.getName();
+        const classFolder = DriveApp.getFolderById(folderId);
+        const folder = studentFolder(classFolder, person);
+        const stamp = Utilities.formatDate(new Date(), 'America/New_York', 'yyyy-MM-dd HH.mm');
+        const base = stamp + (p.flag ? ' FLAG ' : ' ') + title + ' (' + receipt + ')';
+        files.forEach(f => folder.createFile(f.copyBlob().setName(base + '.' + f.getName().split('.').pop())));
+        if (p.report) folder.createFile(base + ' process.txt', String(p.report).slice(0, 20000), 'text/plain');
+        saved = 'Saved to Drive: ' + classFolder.getName() + ' / ' + person;
       } catch (err) {
         console.error(err);
         if (!to.length) return out({ ok: false, error: 'drive' });
@@ -253,9 +257,18 @@ function folderOf(v) {
 function clip(v, n) {
   return String(v == null ? '' : v).replace(/[\r\n]+/g, ' ').trim().slice(0, n);
 }
-function fileName(n, type) {
-  const base = String(n || 'document').replace(/\.[a-z]+$/i, '').replace(/[^A-Za-z0-9 _-]+/g, '').slice(0, 80) || 'document';
-  return base + '.' + type;
+function cleanName(v, n) {
+  return String(v == null ? '' : v).replace(/[\u0000-\u001f\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[.\s]+|[.\s]+$/g, '').slice(0, n).trim();
+}
+function studentFolder(parent, name) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const found = parent.getFoldersByName(name);
+    return found.hasNext() ? found.next() : parent.createFolder(name);
+  } finally {
+    lock.releaseLock();
+  }
 }
 function out(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
