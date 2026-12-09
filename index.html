@@ -96,6 +96,7 @@ dialog.floating{position:fixed;margin:0;top:7rem;right:2rem;left:auto;max-width:
 dialog::backdrop{background:rgba(20,10,10,.45)}
 dialog h2{font-family:Georgia,serif;font-weight:400;text-align:center;margin:0 0 1rem;font-size:1.35rem}
 dialog label{display:block;margin:.6rem 0;font-weight:600}
+dialog select{display:block;width:100%;margin-top:.25rem;padding:.45rem .55rem;border:1px solid var(--line);border-radius:4px;background:var(--paper);font-weight:400}
 dialog input:not([type=checkbox]){display:block;width:100%;margin-top:.25rem;padding:.45rem .55rem;border:1px solid var(--line);border-radius:4px;background:var(--paper);font-weight:400}
 dialog label.check{display:flex;align-items:center;gap:.5rem;font-weight:400}
 .row{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:.5rem;margin-top:1rem}
@@ -132,6 +133,7 @@ body>*:not(.printroot){display:none!important}
 .ppage span{position:absolute;white-space:pre;line-height:1}
 .ppage .ul{text-decoration:underline}
 }
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -244,9 +246,15 @@ body>*:not(.printroot){display:none!important}
 <form method="dialog" id="startform">
 <h2 id="start-h">Welcome to KnightWrite</h2>
 <p>Enter your information. It appears on your paper and on your submission.</p>
-<label>First name<input id="f-first" autocomplete="off" required maxlength="60"></label>
-<label>Last name<input id="f-last" autocomplete="off" required maxlength="60"></label>
 <label>Class code<input id="f-code" autocomplete="off" autocapitalize="off" spellcheck="false" required maxlength="40"></label>
+<div id="names-typed">
+<label>First name<input id="f-first" autocomplete="off" maxlength="60"></label>
+<label>Last name<input id="f-last" autocomplete="off" maxlength="60"></label>
+</div>
+<div id="names-roster" hidden>
+<label>Your name<select id="f-name"></select></label>
+<label id="pin-wrap" hidden>PIN<input id="f-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*"></label>
+</div>
 <label>Teacher<input id="f-teacher" autocomplete="off" maxlength="80"></label>
 <label>Period<input id="f-class" autocomplete="off" maxlength="80"></label>
 <p class="note" id="start-msg" role="status"></p>
@@ -311,7 +319,7 @@ body>*:not(.printroot){display:none!important}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.3.3",
+version:"0.4.0",
 relay:"https://script.google.com/macros/s/AKfycbw6YgoR8bXv5SPc5B6EduzRUfkN40ND1nMzAjhpauvzTu_yC10rhKzjEf4mS9zre3nC/exec",
 attach:["pdf","docx"],
 processReport:true,
@@ -356,6 +364,15 @@ modeApp:"installed app window",
 modeBrowserFull:"browser, full screen",
 modeBrowser:"browser tab",
 checkingCode:"Checking your class code",
+chooseName:"Choose your name",
+needPick:"Choose your name.",
+needPin:"Enter your 6-digit PIN.",
+checkingName:"Checking your name",
+badPin:"That PIN doesn't match. Check your PIN slip.",
+lockedPin:"Too many tries. Wait 10 minutes, then try again.",
+notOnRoster:"Your name isn't on this class list. Tell your teacher.",
+offlineStart:"No connection. Connect to Wi-Fi, then try again.",
+authSend:"Your name or PIN needs checking. Enter it again in File, Student information, then submit again.",
 badCode:"That class code isn't recognized. Check with your teacher.",
 badCodeSend:"Your class code isn't recognized. Fix it in File, Student information, then submit again.",
 findNone:"No matches.",
@@ -1290,26 +1307,76 @@ openDialog("#dlg-confirm");no.focus();
 }
 function notice(title,text){$("#note-h").textContent=title;$("#note-text").textContent=text;openDialog("#dlg-notice")}
 
+let codeInfo={code:null,res:null},codeTimer=0;
+function showNames(res){
+const roster=res&&res.settings&&res.settings.roster&&res.settings.roster.length?res.settings.roster:null;
+$("#names-typed").hidden=!!roster;$("#names-roster").hidden=!roster;
+$("#pin-wrap").hidden=!(roster&&res.settings.pin);
+if(roster){
+const sel=$("#f-name"),st=studentInfo(),keep=sel.value;
+sel.innerHTML="";
+const o0=document.createElement("option");o0.value="";o0.textContent=STR.chooseName;sel.appendChild(o0);
+roster.forEach((r,i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=r.last+", "+r.first;sel.appendChild(o)});
+const want=roster.findIndex(r=>r.last.toLowerCase()===(st.last||"").toLowerCase()&&r.first.toLowerCase()===(st.first||"").toLowerCase());
+sel.value=keep&&roster[+keep]?keep:want>=0?String(want):"";
+}
+}
+async function lookupCode(code){
+if(!code){codeInfo={code:null,res:null};showNames(null);return null}
+if(codeInfo.code===code&&codeInfo.res)return codeInfo.res;
+const res=await checkCode(code);
+if($("#f-code").value.trim().toLowerCase()!==code)return res;
+codeInfo={code,res:res&&(res.settings||res.unknown)?res:null};
+showNames(res);
+return res;
+}
 function openStart(editing){
 const st=studentInfo();
-$("#f-first").value=st.first;$("#f-last").value=st.last;$("#f-code").value=st.code||"";$("#start-msg").textContent="";$("#f-teacher").value=st.teacher;$("#f-class").value=st.cls;
+$("#f-first").value=st.first;$("#f-last").value=st.last;$("#f-code").value=st.code||"";$("#start-msg").textContent="";$("#f-teacher").value=st.teacher;$("#f-class").value=st.cls;$("#f-pin").value="";
 $("#start-cancel").hidden=!editing;$("#start-ok").textContent=editing?"Save":"Start writing";
+codeInfo={code:null,res:null};showNames(null);
 const d=openDialog("#dlg-start");
 if(!editing)d.addEventListener("cancel",e=>e.preventDefault(),{once:true});
-$("#f-first").focus();
+if(st.code)lookupCode(st.code);
+$("#f-code").focus();
 }
 function initStart(){
 $("#start-cancel").addEventListener("click",()=>$("#dlg-start").close());
+$("#f-code").addEventListener("input",()=>{clearTimeout(codeTimer);codeTimer=setTimeout(()=>lookupCode($("#f-code").value.trim().toLowerCase()),700)});
+$("#f-code").addEventListener("change",()=>{clearTimeout(codeTimer);lookupCode($("#f-code").value.trim().toLowerCase())});
+$("#f-pin").addEventListener("input",()=>{const v=$("#f-pin").value.replace(/\D+/g,"").slice(0,6);if(v!==$("#f-pin").value)$("#f-pin").value=v});
 $("#startform").addEventListener("submit",async e=>{
 e.preventDefault();
 const v={first:$("#f-first").value.trim(),last:$("#f-last").value.trim(),code:$("#f-code").value.trim().toLowerCase(),teacher:$("#f-teacher").value.trim(),cls:$("#f-class").value.trim()};
-const msg=$("#start-msg");
-if(!v.first||!v.last){msg.textContent=STR.needName;return}
-if(!v.code){msg.textContent=STR.needCode;return}
-msg.textContent=STR.checkingCode;$("#start-ok").disabled=true;
-const chk=await checkCode(v.code);
-$("#start-ok").disabled=false;
-if(chk.unknown){msg.textContent=STR.badCode;$("#f-code").focus();return}
+const msg=$("#start-msg"),okb=$("#start-ok");
+if(!v.code){msg.textContent=STR.needCode;$("#f-code").focus();return}
+msg.textContent=STR.checkingCode;okb.disabled=true;
+clearTimeout(codeTimer);
+const chk=CONFIG.relay?await lookupCode(v.code):{};
+okb.disabled=false;
+if(chk&&chk.unknown){msg.textContent=STR.badCode;$("#f-code").focus();return}
+const prev=S.student;
+if(CONFIG.relay&&!(chk&&chk.settings)&&!(prev&&prev.code===v.code)){msg.textContent=STR.offlineStart;return}
+const roster=chk&&chk.settings&&chk.settings.roster&&chk.settings.roster.length?chk.settings.roster:null;
+if(roster){
+const r=roster[+$("#f-name").value];
+if($("#f-name").value===""||!r){msg.textContent=STR.needPick;$("#f-name").focus();return}
+const pin=$("#f-pin").value.trim();
+const same=prev&&prev.token&&prev.code===v.code&&prev.last===r.last&&prev.first===r.first;
+if(same&&!pin){v.first=r.first;v.last=r.last;v.token=prev.token}else{
+if(chk.settings.pin&&!/^\d{6}$/.test(pin)){msg.textContent=STR.needPin;$("#f-pin").focus();return}
+msg.textContent=STR.checkingName;okb.disabled=true;
+let j=null;
+try{const resp=await fetch(CONFIG.relay,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"verify",instance:v.code,last:r.last,first:r.first,pin}),redirect:"follow",cache:"no-store"});j=await resp.json()}catch(e){j=null}
+okb.disabled=false;
+if(!j){msg.textContent=STR.offlineStart;return}
+if(!j.ok){msg.textContent=j.error==="bad_pin"?STR.badPin:j.error==="locked"?STR.lockedPin:j.error==="not_on_roster"?STR.notOnRoster:STR.offlineStart;if(j.error==="bad_pin")$("#f-pin").select();return}
+v.first=j.first;v.last=j.last;v.token=j.token;$("#f-pin").value="";
+}
+}else{
+if(!v.first||!v.last){msg.textContent=STR.needName;(v.first?$("#f-last"):$("#f-first")).focus();return}
+if(prev&&prev.code===v.code&&prev.token&&prev.first===v.first&&prev.last===v.last&&!(chk&&chk.settings))v.token=prev.token;
+}
 msg.textContent="";
 const changed=!S.student||S.student.code!==v.code;
 S.student=v;await DB.set("student",v);
@@ -1494,7 +1561,7 @@ if(CONFIG.attach.includes("pdf"))files.push({name:base+".pdf",type:"pdf",data:b6
 if(CONFIG.attach.includes("docx"))files.push({name:base+".docx",type:"docx",data:b64(buildDOCX(model))});
 if(CONFIG.attach.includes("rtf"))files.push({name:base+".rtf",type:"rtf",data:b64(buildRTF(model))});
 const st=studentInfo();
-const payload=Object.assign({instance:classCode(),version:CONFIG.version,receipt,clientTime:new Date(t).toISOString(),resubmission:S.status.submissions.length>0,student:{first:st.first,last:st.last,teacher:st.teacher,cls:st.cls},title:docTitle(model),words:wordCount(ed.innerText),report:CONFIG.processReport?await processReport(model):"",env:runMode(),files},extra||{});
+const payload=Object.assign({instance:classCode(),version:CONFIG.version,receipt,clientTime:new Date(t).toISOString(),resubmission:S.status.submissions.length>0,student:{first:st.first,last:st.last,teacher:st.teacher,cls:st.cls},token:st.token||"",title:docTitle(model),words:wordCount(ed.innerText),report:CONFIG.processReport?await processReport(model):"",env:runMode(),files},extra||{});
 return{payload,receipt,t};
 }
 async function doSubmit(){
@@ -1527,7 +1594,8 @@ S.status.pending=null;await saveStatus();applyLock();
 notice(STR.submittedTitle,fmt(STR.submittedText,{receipt:p.receipt,time:dateTimeStr(p.t)}));
 }else{
 S.status.pending=null;S.status.locked=false;await saveStatus();applyLock();
-notice(STR.submittedTitle,res&&res.error==="unknown_instance"?STR.badCodeSend:STR.sendError+(res&&res.error?" ("+res.error+")":""));
+if(res&&res.error==="auth"&&S.student){S.student=Object.assign({},S.student,{token:""});await DB.set("student",S.student)}
+notice(STR.submittedTitle,res&&res.error==="unknown_instance"?STR.badCodeSend:res&&res.error==="auth"?STR.authSend:STR.sendError+(res&&res.error?" ("+res.error+")":""));
 }
 }
 function runMode(){
