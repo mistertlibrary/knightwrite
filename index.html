@@ -319,7 +319,7 @@ body>*:not(.printroot){display:none!important}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.4.1",
+version:"0.4.2",
 relay:"https://script.google.com/macros/s/AKfycbw6YgoR8bXv5SPc5B6EduzRUfkN40ND1nMzAjhpauvzTu_yC10rhKzjEf4mS9zre3nC/exec",
 attach:["pdf","docx"],
 processReport:true,
@@ -1574,6 +1574,8 @@ applyLock();$("#dlg-submit").close();
 trySend(true);
 }
 let sending=false,retryTimer=0;
+const TRANSIENT=new Set(["busy","server","drive"]);
+const retryIn=()=>15000+Math.floor(Math.random()*15000);
 async function trySend(interactive){
 const p=S.status.pending;if(!p||sending)return;
 sending=true;clearTimeout(retryTimer);
@@ -1584,8 +1586,12 @@ res=await r.json();
 }catch(e){netErr=true}
 sending=false;
 if(netErr){
-retryTimer=setTimeout(()=>trySend(false),20000);
+retryTimer=setTimeout(()=>trySend(false),retryIn());
 if(interactive)notice(STR.queuedTitle,fmt(STR.queuedText,{receipt:p.receipt}));
+applyLock();return;
+}
+if(res&&!res.ok&&TRANSIENT.has(res.error)){
+retryTimer=setTimeout(()=>trySend(false),retryIn());
 applyLock();return;
 }
 if(res&&res.ok){
@@ -1642,12 +1648,12 @@ const q=S.status.flagQueue||[];if(!q.length||flagSending||!CONFIG.relay)return;
 flagSending=true;clearTimeout(flagRetry);
 const keep=[];
 for(const p of q){
-try{const r=await fetch(CONFIG.relay,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(p),redirect:"follow",cache:"no-store"});const j=await r.json();if(!(j&&(j.ok||j.error)))keep.push(p)}
+try{const r=await fetch(CONFIG.relay,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(p),redirect:"follow",cache:"no-store"});const j=await r.json();if(!(j&&(j.ok||j.error))||TRANSIENT.has(j.error))keep.push(p)}
 catch(e){keep.push(p)}
 }
 S.status.flagQueue=keep;await saveStatus();
 flagSending=false;
-if(keep.length)flagRetry=setTimeout(sendFlags,20000);
+if(keep.length)flagRetry=setTimeout(sendFlags,retryIn());
 }
 function initWatch(){
 document.addEventListener("visibilitychange",()=>{if(document.hidden)leave();else back()});
