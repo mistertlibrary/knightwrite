@@ -335,7 +335,7 @@ dialog.tour p{margin:0;line-height:1.5}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.4.6",
+version:"0.5.0",
 relay:"https://script.google.com/macros/s/AKfycbw6YgoR8bXv5SPc5B6EduzRUfkN40ND1nMzAjhpauvzTu_yC10rhKzjEf4mS9zre3nC/exec",
 attach:["pdf","docx"],
 processReport:true,
@@ -414,6 +414,7 @@ tour:[
 {h:"Accessibility",p:"Change text size, theme, and typeface to suit you. These change your screen, not your paper, so you don't need to worry about what your finished file will look like!",at:["[data-menu=m-a11y]"]},
 {h:"Spelling",p:"KnightWrite uses your Chromebook's built-in dictionary. A red underline means \"check this word,\" not \"this is incorrect.\" Names, places, and even some words might be spelled correctly but missing from the dictionary.",at:["#ws"],spell:true},
 {h:"Submitting",p:"When you're finished, press Submit. You'll receive a receipt and your page will lock. Revise and resubmit unlocks it. Your work stays on this Chromebook until you start a new document.",at:["#submitbtn"]},
+{h:"Your writing process",p:"When you submit, your teacher also receives a short log of how your writing came together: when you wrote, how much you added and cut, big jumps in word count, total time, changes since your last submission, times you left the page, and any versions you restored.",at:["#submitbtn"]},
 {h:"You're set!",p:"To see this tour again, open Tools, Show the tour again."}
 ],
 tourSkip:"Skip tour",tourBack:"Back",tourNext:"Next",tourDone:"Done",
@@ -473,7 +474,7 @@ const S={
 doc:{font:"times",size:12,sp:1,orient:"portrait",header:"none"},
 student:null,
 status:{locked:false,pending:null,submissions:[]},
-events:{started:0,lastInput:0,activeMs:0,pasteBlocked:0,dropBlocked:0,restores:0,awayCount:0,awayMs:0,flags:0,sleeps:0},
+events:{started:0,lastInput:0,activeMs:0,pasteBlocked:0,dropBlocked:0,restores:0,awayCount:0,awayMs:0,flags:0,sleeps:0,sessions:[],added:0,deleted:0,lastWords:null,bin:null,jump:null,moved:0,aways:[],restoreLog:[]},
 dirty:false,lastSnapHtml:"",undo:[],redo:[],grouping:false,groupTimer:0,lastRange:null,kwClip:null,internalDrag:false,escTab:false,updatedAt:0
 };
 const BLOCKS="P,LI";
@@ -546,8 +547,8 @@ function applyState(st){ed.innerHTML=st.html;S.doc=st.doc;applyDocStyle();ed.foc
 function endGroup(){S.grouping=false;clearTimeout(S.groupTimer)}
 function pushUndo(st){S.undo.push(st||state());if(S.undo.length>200)S.undo.shift();S.redo=[]}
 function beginTyping(){if(!S.grouping){pushUndo();S.grouping=true}clearTimeout(S.groupTimer);S.groupTimer=setTimeout(endGroup,900)}
-function undo(){if(S.status.locked)return;endGroup();if(!S.undo.length)return;S.redo.push(state());applyState(S.undo.pop())}
-function redo(){if(S.status.locked)return;endGroup();if(!S.redo.length)return;S.undo.push(state());applyState(S.redo.pop())}
+function undo(){if(S.status.locked)return;endGroup();if(!S.undo.length)return;S.redo.push(state());const st=S.undo.pop();quiet(()=>applyState(st))}
+function redo(){if(S.status.locked)return;endGroup();if(!S.redo.length)return;S.undo.push(state());const st=S.redo.pop();quiet(()=>applyState(st))}
 
 function restoreRange(){const s=getSelection();if(S.lastRange&&(!s.rangeCount||!ed.contains(s.getRangeAt(0).startContainer))){s.removeAllRanges();s.addRange(S.lastRange)}}
 function cmd(fn,opts){
@@ -1033,11 +1034,25 @@ function wordCount(t){const m=(t||"").replace(/ /g," ").match(/\S+/g);return m?
 function counts(){
 const txt=ed.innerText.replace(/\n+$/,"");
 const w=wordCount(txt),c=txt.replace(/\n/g,"").length;
+trackWords(w);
 let s=(w===1?STR.word:fmt(STR.words,{n:w}))+" · "+fmt(STR.chars,{n:c});
 const sel=getSelection();
 if(sel.rangeCount&&!sel.isCollapsed&&ed.contains(sel.anchorNode)){const sw=wordCount(sel.toString());s+=" · "+fmt(STR.selWords,{n:sw})}
 $("#st-count").textContent=s;
 }
+
+function trackWords(w){
+const ev=S.events,t=now();
+if(S.trackSkip)return;
+if(ev.lastWords==null||!ev.bin){ev.lastWords=w;ev.bin={t,w};return}
+const d=w-ev.lastWords;if(!d)return;
+if(d>0)ev.added=(ev.added||0)+d;else ev.deleted=(ev.deleted||0)-d;
+ev.lastWords=w;
+if(t-ev.bin.t>=60000)ev.bin={t,w:w-d};
+const j=w-ev.bin.w;if(j>0&&(!ev.jump||j>ev.jump.n))ev.jump={n:j,t};
+}
+function syncWords(){const ev=S.events;ev.lastWords=wordCount(ed.innerText.replace(/\n+$/,""));ev.bin={t:now(),w:ev.lastWords}}
+function quiet(fn){S.trackSkip=true;try{fn()}finally{S.trackSkip=false}syncWords()}
 
 function relTop(el){let y=0,e=el;const sh=$("#sheet");while(e&&e!==sh){y+=e.offsetTop;e=e.offsetParent}return y}
 function drawBreaks(){
@@ -1204,6 +1219,9 @@ ed.addEventListener("input",()=>{
 if(S.inCmd)return;
 const t=now(),ev=S.events;
 if(!ev.started)ev.started=t;
+const ss=ev.sessions||(ev.sessions=[]),ls=ss[ss.length-1];
+if(!ls||t-ls[1]>1800000)ss.push([t,t]);else ls[1]=t;
+if(ss.length>300)ss.splice(0,ss.length-300);
 if(ev.lastInput&&t-ev.lastInput<120000)ev.activeMs+=t-ev.lastInput;
 ev.lastInput=t;
 normalize();changed();typewriter();
@@ -1224,14 +1242,14 @@ function onCopy(e){
 const s=getSelection();if(!s.rangeCount)return;
 const frag=s.getRangeAt(0).cloneContents(),div=document.createElement("div");div.appendChild(frag);
 S.kwClip={text:normClip(s.toString()),html:div.innerHTML};
-if(e.type==="cut"&&!S.status.locked){e.preventDefault();e.clipboardData.setData("text/plain",s.toString());e.clipboardData.setData("text/html",div.innerHTML);cmd(()=>document.execCommand("delete"))}
+if(e.type==="cut"&&!S.status.locked){e.preventDefault();e.clipboardData.setData("text/plain",s.toString());e.clipboardData.setData("text/html",div.innerHTML);quiet(()=>cmd(()=>document.execCommand("delete")))}
 }
 function normClip(t){return(t||"").replace(/\r\n?/g,"\n").replace(/ /g," ").replace(/\s+/g," ").trim()}
 function onPaste(e){
 e.preventDefault();
 if(S.status.locked)return;
 const t=e.clipboardData?e.clipboardData.getData("text/plain"):"";
-if(S.kwClip&&t&&normClip(t)===S.kwClip.text){const h=sanitize(S.kwClip.html);cmd(()=>document.execCommand("insertHTML",false,h))}
+if(S.kwClip&&t&&normClip(t)===S.kwClip.text){const h=sanitize(S.kwClip.html);quiet(()=>cmd(()=>document.execCommand("insertHTML",false,h)));S.events.moved=(S.events.moved||0)+1}
 else{S.events.pasteBlocked++;toast(STR.pasteBlocked);saveDraft()}
 }
 function sanitize(html){
@@ -1316,7 +1334,7 @@ await snapshot("new");
 await DB.clearSnaps();
 ed.innerHTML="<p><br></p>";
 S.doc={font:"times",size:12,sp:1,orient:"portrait",header:"none"};applyDocStyle();
-S.events={started:0,lastInput:0,activeMs:0,pasteBlocked:0,dropBlocked:0,restores:0,awayCount:0,awayMs:0,flags:0,sleeps:0};
+S.events={started:0,lastInput:0,activeMs:0,pasteBlocked:0,dropBlocked:0,restores:0,awayCount:0,awayMs:0,flags:0,sleeps:0,sessions:[],added:0,deleted:0,lastWords:null,bin:null,jump:null,moved:0,aways:[],restoreLog:[]};
 S.undo=[];S.redo=[];S.lastSnapHtml="";
 S.status={locked:false,pending:null,submissions:[],flagQueue:[]};S.flagLocked=false;await DB.set("status",S.status);
 applyLock();
@@ -1510,7 +1528,7 @@ if(!await confirmBox(STR.restoreTitle,STR.restoreText))return;
 await snapshot("restore");
 pushUndo();
 ed.innerHTML=chosen.html;if(chosen.doc)S.doc=Object.assign({},chosen.doc);applyDocStyle();
-normalize();S.events.restores++;changed();await saveDraft();
+normalize();S.events.restores++;(S.events.restoreLog=S.events.restoreLog||[]).push([now(),chosen.t]);if(S.events.restoreLog.length>100)S.events.restoreLog.shift();quiet(()=>changed());await saveDraft();
 };
 openDialog("#dlg-history");
 }
@@ -1542,27 +1560,57 @@ else{ban.hidden=true;$("#st-send").textContent=""}
 }
 async function saveStatus(){try{await DB.set("status",S.status)}catch(e){}}
 
+function logAway(start,ms){const l=S.events.aways||(S.events.aways=[]);l.push([start,ms]);if(l.length>200)l.splice(0,l.length-200)}
+function dur(ms){
+const m=Math.max(0,Math.round(ms/60000)),pl=(n,u)=>n+" "+u+(n===1?"":"s");
+if(m<60)return pl(m,"minute");
+const h=Math.floor(m/60);
+if(h<48)return pl(h,"hour")+(m%60?" "+pl(m%60,"minute"):"");
+return pl(Math.floor(h/24),"day")+(h%24?" "+pl(h%24,"hour"):"");
+}
 function processReport(model){
-const ev=S.events,lines=[];
+const ev=S.events,lines=[],t=now(),num=n=>Number(n||0).toLocaleString("en-US"),times=n=>num(n)+(Number(n||0)===1?" time":" times");
+const when=x=>new Date(x).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+const whenS=x=>new Date(x).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit"});
+const clock=x=>new Date(x).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
+const words=wordCount(ed.innerText.replace(/\n+$/,""));
 return DB.snaps().then(snaps=>{
 snaps.sort((a,b)=>a.t-b.t);
 lines.push("Process report");
 if(ev.started)lines.push("First edit: "+new Date(ev.started).toLocaleString("en-US"));
 if(ev.lastInput)lines.push("Last edit: "+new Date(ev.lastInput).toLocaleString("en-US"));
+if(ev.started)lines.push("Time from first edit to this submission: "+dur(t-ev.started));
 lines.push("Active writing time: about "+Math.round(ev.activeMs/60000)+" minutes");
+const ss=ev.sessions||[];
+lines.push("Writing sessions: "+ss.length+" (a new session starts after 30 minutes without typing)");
+if(ss.length>20)lines.push("  "+(ss.length-20)+" earlier sessions not listed");
+ss.slice(-20).forEach(s=>lines.push("  "+when(s[0])+" to "+clock(s[1])+" ("+dur(s[1]-s[0])+")"));
+lines.push("Words added: about "+num(ev.added));
+lines.push("Words deleted: about "+num(ev.deleted));
+lines.push("Largest one-minute jump: "+(ev.jump?"+"+num(ev.jump.n)+" words ("+when(ev.jump.t)+")":"none recorded"));
+lines.push("Own text moved with cut and paste: "+times(ev.moved));
+const subs=S.status.submissions||[],prev=subs[subs.length-1];
+if(prev)lines.push(prev.a!=null?"Since the last submission ("+when(prev.t)+"): about "+num((ev.added||0)-prev.a)+" words added and "+num((ev.deleted||0)-prev.d)+" deleted; "+num(words)+" words now, "+num(prev.w)+" then":"Since the last submission ("+when(prev.t)+"): not recorded");
 lines.push("Saved versions: "+snaps.length);
 lines.push("Restores from version history: "+ev.restores);
+(ev.restoreLog||[]).forEach(r=>lines.push("  "+when(r[0])+": restored the version from "+when(r[1])));
 lines.push("Blocked paste attempts: "+ev.pasteBlocked);
 lines.push("Blocked drag-and-drop attempts: "+ev.dropBlocked);
-lines.push("Left the page briefly: "+(ev.awayCount||0)+" times ("+Math.round((ev.awayMs||0)/1000)+" seconds total)");
+lines.push("Left the page briefly: "+times(ev.awayCount)+" ("+Math.round((ev.awayMs||0)/1000)+" seconds total)");
 lines.push("Flags sent for leaving the page: "+(ev.flags||0));
-lines.push("Device asleep or screen off: "+(ev.sleeps||0)+" times");
+const aw=ev.aways||[];
+if(aw.length){
+lines.push("Times away from the page:");
+if(aw.length>30)lines.push("  "+(aw.length-30)+" earlier times not listed");
+aw.slice(-30).forEach(a=>lines.push("  "+whenS(a[0])+", "+(a[1]<0?"more than 10 seconds (flagged)":Math.max(1,Math.round(a[1]/1000))+" seconds")));
+}
+lines.push("Device asleep or screen off: "+times(ev.sleeps));
 lines.push(fmt(STR.runningAs,{mode:runMode().label}));
 const pts=snaps.filter(s=>s.reason!=="submit");
 if(pts.length){
 lines.push("");lines.push("Word count over time:");
 const step=Math.max(1,Math.ceil(pts.length/24));
-pts.forEach((s,i)=>{if(i%step===0||i===pts.length-1)lines.push("  "+new Date(s.t).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+"  "+s.words+" words")});
+pts.forEach((s,i)=>{if(i%step===0||i===pts.length-1)lines.push("  "+when(s.t)+"  "+s.words+" words")});
 }
 void model;return lines.join("\n");
 });
@@ -1623,7 +1671,7 @@ retryTimer=setTimeout(()=>trySend(false),retryIn());
 applyLock();return;
 }
 if(res&&res.ok){
-S.status.submissions.push({t:p.t,receipt:p.receipt,resubmission:p.payload.resubmission});
+S.status.submissions.push({t:p.t,receipt:p.receipt,resubmission:p.payload.resubmission,a:S.events.added||0,d:S.events.deleted||0,w:p.payload.words||0});
 S.status.pending=null;await saveStatus();applyLock();
 notice(STR.submittedTitle,fmt(STR.submittedText,{receipt:p.receipt,time:dateTimeStr(p.t)}));
 }else{
@@ -1651,7 +1699,7 @@ function back(){
 if(!away)return;
 if(!document.hidden&&document.hasFocus()){
 clearTimeout(away.timer);
-if(!away.fired){S.events.awayCount=(S.events.awayCount||0)+1;S.events.awayMs=(S.events.awayMs||0)+(now()-away.start);saveDraft()}
+if(!away.fired){S.events.awayCount=(S.events.awayCount||0)+1;S.events.awayMs=(S.events.awayMs||0)+(now()-away.start);logAway(away.start,now()-away.start);saveDraft()}
 away=null;
 }
 }
@@ -1661,7 +1709,7 @@ const a=away;a.fired=true;
 const drift=(now()-a.start)-(performance.now()-a.perf);
 if(drift>5000){S.events.sleeps=(S.events.sleeps||0)+1;saveDraft();away=null;return}
 if(!watchable()){away=null;return}
-S.flagLocked=true;S.events.flags=(S.events.flags||0)+1;
+S.flagLocked=true;S.events.flags=(S.events.flags||0)+1;logAway(a.start,-1);
 applyLock();
 notice(STR.flagTitle,STR.flagText);
 await saveDraft();
@@ -1796,6 +1844,7 @@ try{backup=JSON.parse(localStorage.getItem("kw-draft-backup")||"null")}catch(e){
 if(backup&&(!draft||backup.t>draft.t))draft=backup;
 if(draft){S.updatedAt=draft.t;S.doc=Object.assign(S.doc,draft.doc||{})}
 ed.innerHTML=draft&&draft.html?draft.html:"<p><br></p>";
+syncWords();
 applyDocStyle();normalize();
 S.lastSnapHtml="";
 const snaps=await DB.snaps().catch(()=>[]);
