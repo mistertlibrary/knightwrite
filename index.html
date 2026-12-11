@@ -140,6 +140,8 @@ dialog.tour{position:fixed;inset:auto 0 3.6rem 0;margin:0 auto;max-width:28rem;z
 dialog.tour h2{margin-bottom:.6rem}
 dialog.tour p{margin:0;line-height:1.5}
 .tour-ring{position:fixed;z-index:55;pointer-events:none;border:3px solid var(--red);border-radius:6px;box-shadow:0 0 0 5px rgba(197,33,34,.25)}
+@media (max-width:1040px){.toolbar{gap:1px;padding:.35rem .3rem}.toolbar button{min-width:1.75rem;padding:0 .25rem}.sep{margin:0 .15rem}}
+@media (max-height:700px){#dlg-keys{padding:1rem 1.4rem}#dlg-keys h2{margin-bottom:.5rem}#dlg-keys .row{margin-top:.6rem}table.keys td{padding:.12rem .4rem}}
 </style>
 </head>
 <body>
@@ -333,13 +335,12 @@ dialog.tour p{margin:0;line-height:1.5}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.4.4",
+version:"0.4.6",
 relay:"https://script.google.com/macros/s/AKfycbw6YgoR8bXv5SPc5B6EduzRUfkN40ND1nMzAjhpauvzTu_yC10rhKzjEf4mS9zre3nC/exec",
 attach:["pdf","docx"],
 processReport:true,
 spellcheck:false,
-school:"West Essex High School",
-retentionDays:7
+school:"West Essex High School"
 };
 const STR={
 saved:"Saved",
@@ -412,7 +413,7 @@ tour:[
 {h:"Menus and formatting",p:"You can quickly format your writing from the menus or the toolbar. Format, MLA setup or APA setup sets up your paper in that style with a single click.",at:["#chrome"]},
 {h:"Accessibility",p:"Change text size, theme, and typeface to suit you. These change your screen, not your paper, so you don't need to worry about what your finished file will look like!",at:["[data-menu=m-a11y]"]},
 {h:"Spelling",p:"KnightWrite uses your Chromebook's built-in dictionary. A red underline means \"check this word,\" not \"this is incorrect.\" Names, places, and even some words might be spelled correctly but missing from the dictionary.",at:["#ws"],spell:true},
-{h:"Submitting",p:"When you're finished, press Submit. You'll receive a receipt and your page will lock. Revise and resubmit unlocks it. Seven days after your last edit, KnightWrite clears submitted work from this Chromebook.",at:["#submitbtn"]},
+{h:"Submitting",p:"When you're finished, press Submit. You'll receive a receipt and your page will lock. Revise and resubmit unlocks it. Your work stays on this Chromebook until you start a new document.",at:["#submitbtn"]},
 {h:"You're set!",p:"To see this tour again, open Tools, Show the tour again."}
 ],
 tourSkip:"Skip tour",tourBack:"Back",tourNext:"Next",tourDone:"Done",
@@ -1743,15 +1744,6 @@ pill.setAttribute("aria-label","Time left "+mmss(left));
 timerTick=setTimeout(tick,1000-(Date.now()%1000)+5);
 }
 
-async function retention(){
-const subs=S.status.submissions;if(!subs.length||S.status.pending||(S.status.flagQueue||[]).length)return false;
-const lastSub=subs[subs.length-1].t;
-const lastEdit=Math.max(S.updatedAt||0,lastSub);
-if(now()-lastEdit<CONFIG.retentionDays*86400000)return false;
-await DB.del("draft");await DB.del("events");await DB.clearSnaps();await DB.del("status");
-try{localStorage.removeItem("kw-draft-backup")}catch(e){}
-return true;
-}
 
 let tourSteps=[],tourI=0;
 function maybeTour(){let seen=false;try{seen=localStorage.getItem("kw-tour")==="1"}catch(e){}if(!seen)startTour()}
@@ -1803,7 +1795,6 @@ try{S.student=await DB.get("student")||null;S.status=Object.assign({locked:false
 try{backup=JSON.parse(localStorage.getItem("kw-draft-backup")||"null")}catch(e){}
 if(backup&&(!draft||backup.t>draft.t))draft=backup;
 if(draft){S.updatedAt=draft.t;S.doc=Object.assign(S.doc,draft.doc||{})}
-if(draft&&await retention()){draft=null;S.status={locked:false,pending:null,submissions:[],flagQueue:[]};S.events={started:0,lastInput:0,activeMs:0,pasteBlocked:0,dropBlocked:0,restores:0,awayCount:0,awayMs:0,flags:0,sleeps:0};S.doc={font:"times",size:12,sp:1,orient:"portrait",header:"none"}}
 ed.innerHTML=draft&&draft.html?draft.html:"<p><br></p>";
 applyDocStyle();normalize();
 S.lastSnapHtml="";
