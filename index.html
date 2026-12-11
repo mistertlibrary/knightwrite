@@ -333,7 +333,7 @@ dialog.tour p{margin:0;line-height:1.5}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.4.3",
+version:"0.4.4",
 relay:"https://script.google.com/macros/s/AKfycbw6YgoR8bXv5SPc5B6EduzRUfkN40ND1nMzAjhpauvzTu_yC10rhKzjEf4mS9zre3nC/exec",
 attach:["pdf","docx"],
 processReport:true,
@@ -1113,6 +1113,7 @@ $$(".mb").forEach((btn,i,all)=>{
 btn.addEventListener("click",e=>{e.stopPropagation();const open=btn.getAttribute("aria-expanded")==="true";if(open)closeMenus();else openMenu(btn,e.detail===0)});
 btn.addEventListener("keydown",e=>{
 if(e.key==="ArrowDown"){e.preventDefault();openMenu(btn,true)}
+else if(e.key==="Escape"&&btn.getAttribute("aria-expanded")==="true"){e.preventDefault();e.stopPropagation();closeMenus()}
 else if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();const nx=all[(i+(e.key==="ArrowRight"?1:all.length-1))%all.length];const wasOpen=btn.getAttribute("aria-expanded")==="true";nx.focus();if(wasOpen)openMenu(nx,false)}
 });
 });
@@ -1786,6 +1787,7 @@ $("#tour-next").addEventListener("click",()=>{if(tourI<tourSteps.length-1){tourI
 $("#tour").addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();endTour()}});
 $("#tour").addEventListener("cancel",e=>{e.preventDefault();endTour()});
 addEventListener("resize",placeRing);
+if(window.ResizeObserver){const ro=new ResizeObserver(()=>placeRing());["#chrome","#ws","#status"].forEach(s=>{const e=$(s);if(e)ro.observe(e)})}
 }
 
 async function init(){
