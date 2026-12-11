@@ -134,6 +134,12 @@ body>*:not(.printroot){display:none!important}
 .ppage .ul{text-decoration:underline}
 }
 [hidden]{display:none!important}
+
+.spellhint{flex:none;text-align:center;padding:.25rem .8rem;background:var(--chrome);color:var(--muted);font-size:12px;border-top:1px solid var(--line)}
+dialog.tour{position:fixed;inset:auto 0 3.6rem 0;margin:0 auto;max-width:28rem;z-index:60}
+dialog.tour h2{margin-bottom:.6rem}
+dialog.tour p{margin:0;line-height:1.5}
+.tour-ring{position:fixed;z-index:55;pointer-events:none;border:3px solid var(--red);border-radius:6px;box-shadow:0 0 0 5px rgba(197,33,34,.25)}
 </style>
 </head>
 <body>
@@ -183,6 +189,7 @@ body>*:not(.printroot){display:none!important}
 <div class="menu" id="m-tools" role="menu" hidden>
 <button type="button" role="menuitem" data-act="history">Version history</button>
 <hr>
+<button type="button" role="menuitem" data-act="tour">Show the tour again</button>
 <button type="button" role="menuitem" data-act="keys">Keyboard shortcuts</button>
 <button type="button" role="menuitem" data-act="about">About KnightWrite</button>
 </div></div>
@@ -233,12 +240,19 @@ body>*:not(.printroot){display:none!important}
 <div class="breaks" id="breaks" aria-hidden="true"></div>
 </div>
 </main>
+<div class="spellhint" id="spellhint" hidden></div>
 <footer class="status" id="status">
 <span id="st-count"></span>
 <span id="st-pages"></span>
 <span id="st-send" role="status"></span>
 <span id="st-save" role="status"></span>
 </footer>
+<dialog class="tour" id="tour" aria-labelledby="tour-h" aria-describedby="tour-p">
+<h2 id="tour-h"></h2>
+<p id="tour-p"></p>
+<div class="row"><button type="button" class="ghost" id="tour-skip"></button><button type="button" id="tour-back"></button><button type="button" class="primary" id="tour-next"></button></div>
+</dialog>
+<div class="tour-rings" id="tour-rings"></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="printroot" id="printroot" aria-hidden="true"></div>
 
@@ -319,7 +333,7 @@ body>*:not(.printroot){display:none!important}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.4.2",
+version:"0.4.3",
 relay:"https://script.google.com/macros/s/AKfycbw6YgoR8bXv5SPc5B6EduzRUfkN40ND1nMzAjhpauvzTu_yC10rhKzjEf4mS9zre3nC/exec",
 attach:["pdf","docx"],
 processReport:true,
@@ -392,6 +406,17 @@ chars:"{n} characters",
 selWords:"{n} selected",
 pages:"Page count: {n}",
 online:"",
+tour:[
+{h:"KnightWrite 101",p:"Take 30 seconds to learn your way around your new favorite word processor."},
+{h:"Saving",p:"KnightWrite saves as you type, even offline. Tools, Version history writes a new copy every minute, so you can restore an earlier draft if you feel so moved. Unlike Google Docs, your drafts stay on your Chromebook until you submit.",at:["#st-save","[data-menu=m-tools]"]},
+{h:"Menus and formatting",p:"You can quickly format your writing from the menus or the toolbar. Format, MLA setup or APA setup sets up your paper in that style with a single click.",at:["#chrome"]},
+{h:"Accessibility",p:"Change text size, theme, and typeface to suit you. These change your screen, not your paper, so you don't need to worry about what your finished file will look like!",at:["[data-menu=m-a11y]"]},
+{h:"Spelling",p:"KnightWrite uses your Chromebook's built-in dictionary. A red underline means \"check this word,\" not \"this is incorrect.\" Names, places, and even some words might be spelled correctly but missing from the dictionary.",at:["#ws"],spell:true},
+{h:"Submitting",p:"When you're finished, press Submit. You'll receive a receipt and your page will lock. Revise and resubmit unlocks it. Seven days after your last edit, KnightWrite clears submitted work from this Chromebook.",at:["#submitbtn"]},
+{h:"You're set!",p:"To see this tour again, open Tools, Show the tour again."}
+],
+tourSkip:"Skip tour",tourBack:"Back",tourNext:"Next",tourDone:"Done",
+spellHint:"Red line? Check it out, but don't panic! Some words may be spelled correctly but missing from your computer's dictionary.",
 about:"KnightWrite {version}, alpha. A word processor for West Essex High School students that friendzones the internet. Class code: {instance}."
 };
 const KEYS=[
@@ -1073,9 +1098,9 @@ landscape:()=>cmd(()=>{S.doc.orient="landscape";applyDocStyle()}),
 newdoc:()=>newDocument(),student:()=>openStart(true),
 "dl-docx":()=>download("docx"),"dl-rtf":()=>download("rtf"),"dl-pdf":()=>download("pdf"),
 history:()=>openHistory(),
-keys:()=>openDialog("#dlg-keys"),about:()=>{$("#about-text").textContent=fmt(STR.about,{version:CONFIG.version,instance:classCode()||"none"})+" "+fmt(STR.runningAs,{mode:runMode().label});openDialog("#dlg-about")}
+keys:()=>openDialog("#dlg-keys"),tour:()=>startTour(),about:()=>{$("#about-text").textContent=fmt(STR.about,{version:CONFIG.version,instance:classCode()||"none"})+" "+fmt(STR.runningAs,{mode:runMode().label});openDialog("#dlg-about")}
 };
-const SAFE_WHEN_LOCKED=new Set(["find","print","dl-docx","dl-rtf","dl-pdf","history","keys","about","selectall"]);
+const SAFE_WHEN_LOCKED=new Set(["find","print","dl-docx","dl-rtf","dl-pdf","history","keys","about","selectall","tour"]);
 function run(act){closeMenus();if(S.status.locked&&!SAFE_WHEN_LOCKED.has(act)&&act!=="newdoc")return;const f=ACT[act];if(f)f()}
 
 function closeMenus(){$$(".menu").forEach(m=>{m.hidden=true});$$(".mb").forEach(b=>b.setAttribute("aria-expanded","false"))}
@@ -1383,6 +1408,7 @@ S.student=v;await DB.set("student",v);
 if(changed){try{localStorage.removeItem("kw-settings")}catch(e){}}
 if(chk.settings)applyRemote(chk.settings,chk.now);else loadSettings();
 $("#dlg-start").close();drawBreaks();ed.focus();
+if($("#start-cancel").hidden)maybeTour();
 });
 }
 
@@ -1688,6 +1714,7 @@ applySettings(local);
 function applySettings(s){
 s=s||{};
 ed.spellcheck=!!s.spellcheck;
+$("#spellhint").hidden=!s.spellcheck;
 S.timerEnd=s.timerEnd||0;S.timerId=String(s.timerId||s.timerEnd||0);
 tick();
 }
@@ -1725,8 +1752,44 @@ try{localStorage.removeItem("kw-draft-backup")}catch(e){}
 return true;
 }
 
+let tourSteps=[],tourI=0;
+function maybeTour(){let seen=false;try{seen=localStorage.getItem("kw-tour")==="1"}catch(e){}if(!seen)startTour()}
+function startTour(){
+try{localStorage.setItem("kw-tour","1")}catch(e){}
+closeMenus();
+tourSteps=STR.tour.filter(t=>!t.spell||ed.spellcheck);tourI=0;
+const d=$("#tour");if(!d.open)d.show();showTourStep();
+}
+function showTourStep(){
+const t=tourSteps[tourI],last=tourI===tourSteps.length-1;
+$("#tour-h").textContent=t.h;$("#tour-p").textContent=t.p;
+$("#tour-back").hidden=tourI===0;$("#tour-skip").hidden=last;
+$("#tour-next").textContent=last?STR.tourDone:STR.tourNext;
+placeRing();$("#tour-next").focus();
+}
+function placeRing(){
+const box=$("#tour-rings"),t=tourSteps[tourI];box.innerHTML="";
+if(!t||!t.at||!$("#tour").open)return;
+const vw=innerWidth,vh=innerHeight,pad=4;
+t.at.map(s=>$(s)).filter(Boolean).map(e=>e.getBoundingClientRect()).filter(b=>b.width&&b.height).forEach(b=>{
+const L=Math.max(2,b.left-pad),T=Math.max(2,b.top-pad),R=Math.min(vw-2,b.right+pad),B=Math.min(vh-2,b.bottom+pad);
+const r=document.createElement("div");r.className="tour-ring";
+Object.assign(r.style,{left:L+"px",top:T+"px",width:(R-L)+"px",height:(B-T)+"px"});box.appendChild(r);
+});
+}
+function endTour(){$("#tour").close();$("#tour-rings").innerHTML="";ed.focus()}
+function initTour(){
+$("#tour-skip").textContent=STR.tourSkip;$("#tour-back").textContent=STR.tourBack;$("#spellhint").textContent=STR.spellHint;
+$("#tour-skip").addEventListener("click",endTour);
+$("#tour-back").addEventListener("click",()=>{if(tourI>0){tourI--;showTourStep()}});
+$("#tour-next").addEventListener("click",()=>{if(tourI<tourSteps.length-1){tourI++;showTourStep()}else endTour()});
+$("#tour").addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();endTour()}});
+$("#tour").addEventListener("cancel",e=>{e.preventDefault();endTour()});
+addEventListener("resize",placeRing);
+}
+
 async function init(){
-initMenus();initEditor();initStart();initFind();initWatch();syncPrefs();
+initMenus();initEditor();initStart();initTour();initFind();initWatch();syncPrefs();
 $("#keyrows").innerHTML=KEY_ROWS();
 $("#submitbtn").addEventListener("click",openSubmit);
 $("#sub-go").addEventListener("click",doSubmit);
