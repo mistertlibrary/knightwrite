@@ -142,6 +142,7 @@ dialog.tour p{margin:0;line-height:1.5}
 .tour-ring{position:fixed;z-index:55;pointer-events:none;border:3px solid var(--red);border-radius:6px;box-shadow:0 0 0 5px rgba(197,33,34,.25)}
 @media (max-width:1040px){.toolbar{gap:1px;padding:.35rem .3rem}.toolbar button{min-width:1.75rem;padding:0 .25rem}.sep{margin:0 .15rem}}
 @media (max-height:700px){#dlg-keys{padding:1rem 1.4rem}#dlg-keys h2{margin-bottom:.5rem}#dlg-keys .row{margin-top:.6rem}table.keys td{padding:.12rem .4rem}}
+.kioskblock{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:var(--canvas);color:var(--ink);padding:2rem}.kioskblock>div{max-width:32rem;text-align:center}.kioskblock h2{margin:0 0 .8rem}
 </style>
 </head>
 <body>
@@ -255,6 +256,7 @@ dialog.tour p{margin:0;line-height:1.5}
 <div class="row"><button type="button" class="ghost" id="tour-skip"></button><button type="button" id="tour-back"></button><button type="button" class="primary" id="tour-next"></button></div>
 </dialog>
 <div class="tour-rings" id="tour-rings"></div>
+<div class="kioskblock" id="kioskblock" role="alertdialog" aria-labelledby="kb-h" aria-describedby="kb-p" hidden><div><h2 id="kb-h"></h2><p id="kb-p"></p></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="printroot" id="printroot" aria-hidden="true"></div>
 
@@ -335,7 +337,7 @@ dialog.tour p{margin:0;line-height:1.5}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.5.0",
+version:"0.5.1",
 relay:"https://script.google.com/macros/s/AKfycbw6YgoR8bXv5SPc5B6EduzRUfkN40ND1nMzAjhpauvzTu_yC10rhKzjEf4mS9zre3nC/exec",
 attach:["pdf","docx"],
 processReport:true,
@@ -387,6 +389,10 @@ badPin:"That PIN doesn't match. Check your PIN slip.",
 lockedPin:"Too many tries. Wait 10 minutes, then try again.",
 notOnRoster:"Your name isn't on this class list. Tell your teacher.",
 offlineStart:"No connection. Connect to Wi-Fi, then try again.",
+kioskTitle:"Whoa there, pardner. Open KnightWrite from your computer's sign-in screen!",
+kioskText:"This class uses KnightWrite only in kiosk mode. Sign out of your account, then choose Apps, KnightWrite.",
+kioskSend:"KnightWrite only submits from kiosk mode. Sign out, then choose Apps, KnightWrite, and submit from there.",
+limitSend:"You've reached the submission limit for now (that's 20 in six hours!). Your work is saved here. Try again in a few hours, or talk to your teacher.",
 authSend:"Your name or PIN is no longer valid. Enter it again in File, Student information, then submit again.",
 badCode:"That class code isn't recognized. Check with your teacher.",
 badCodeSend:"Your class code isn't recognized. Fix it in File, Student information, then submit again.",
@@ -474,7 +480,7 @@ const S={
 doc:{font:"times",size:12,sp:1,orient:"portrait",header:"none"},
 student:null,
 status:{locked:false,pending:null,submissions:[]},
-events:{started:0,lastInput:0,activeMs:0,pasteBlocked:0,dropBlocked:0,restores:0,awayCount:0,awayMs:0,flags:0,sleeps:0,sessions:[],added:0,deleted:0,lastWords:null,bin:null,jump:null,moved:0,aways:[],restoreLog:[]},
+events:{started:0,lastInput:0,activeMs:0,pasteBlocked:0,dropBlocked:0,restores:0,awayCount:0,awayMs:0,flags:0,sleeps:0,sessions:[],added:0,deleted:0,lastWords:null,bin:null,jump:null,moved:0,aways:[],restoreLog:[],atEnd:0,inside:0},
 dirty:false,lastSnapHtml:"",undo:[],redo:[],grouping:false,groupTimer:0,lastRange:null,kwClip:null,internalDrag:false,escTab:false,updatedAt:0
 };
 const BLOCKS="P,LI";
@@ -1222,6 +1228,8 @@ if(!ev.started)ev.started=t;
 const ss=ev.sessions||(ev.sessions=[]),ls=ss[ss.length-1];
 if(!ls||t-ls[1]>1800000)ss.push([t,t]);else ls[1]=t;
 if(ss.length>300)ss.splice(0,ss.length-300);
+const sel=getSelection();
+if(sel.rangeCount&&ed.contains(sel.focusNode)){try{const r=document.createRange();r.setStart(sel.focusNode,sel.focusOffset);r.setEnd(ed,ed.childNodes.length);if(r.toString().replace(/\s+/g,"").length<=2)ev.atEnd=(ev.atEnd||0)+1;else ev.inside=(ev.inside||0)+1}catch(e){}}
 if(ev.lastInput&&t-ev.lastInput<120000)ev.activeMs+=t-ev.lastInput;
 ev.lastInput=t;
 normalize();changed();typewriter();
@@ -1330,11 +1338,12 @@ if(!b.style.textIndent&&!b.style.marginLeft)b.style.textIndent="0.5in";
 async function newDocument(){
 if(S.status.pending||S.flagLocked)return;
 if(!await confirmBox(STR.newTitle,STR.newText))return;
+S.docs=Object.assign({since:now(),n:0},S.docs);S.docs.n++;try{await DB.set("docs",S.docs)}catch(e){}
 await snapshot("new");
 await DB.clearSnaps();
 ed.innerHTML="<p><br></p>";
 S.doc={font:"times",size:12,sp:1,orient:"portrait",header:"none"};applyDocStyle();
-S.events={started:0,lastInput:0,activeMs:0,pasteBlocked:0,dropBlocked:0,restores:0,awayCount:0,awayMs:0,flags:0,sleeps:0,sessions:[],added:0,deleted:0,lastWords:null,bin:null,jump:null,moved:0,aways:[],restoreLog:[]};
+S.events={started:0,lastInput:0,activeMs:0,pasteBlocked:0,dropBlocked:0,restores:0,awayCount:0,awayMs:0,flags:0,sleeps:0,sessions:[],added:0,deleted:0,lastWords:null,bin:null,jump:null,moved:0,aways:[],restoreLog:[],atEnd:0,inside:0};
 S.undo=[];S.redo=[];S.lastSnapHtml="";
 S.status={locked:false,pending:null,submissions:[],flagQueue:[]};S.flagLocked=false;await DB.set("status",S.status);
 applyLock();
@@ -1545,8 +1554,14 @@ a.href=url;a.download=fileBase(model)+"."+kind;document.body.appendChild(a);a.cl
 function fileBase(model){const st=model.student||{};return safeName((st.last||"")+"_"+(st.first||"")+"_"+docTitle(model).slice(0,40))}
 function doPrint(){exempt(5000);closeMenus();buildPrint(extractModel());setTimeout(()=>window.print(),50)}
 
+function isKiosk(){const m=runMode();return m.mode==="fullscreen"||(m.full&&m.mode!=="browser")}
+function checkKiosk(){
+const b=!!S.kioskOnly&&!isKiosk(),box=$("#kioskblock");
+if(box){$("#kb-h").textContent=STR.kioskTitle;$("#kb-p").textContent=STR.kioskText;box.hidden=!b}
+if(b!==!!S.kioskBlocked){S.kioskBlocked=b;applyLock()}
+}
 function applyLock(){
-const lk=S.status.locked||!!S.flagLocked;
+const lk=S.status.locked||!!S.flagLocked||!!S.kioskBlocked;
 ed.contentEditable=lk?"false":"true";
 $$("#toolbar button,#toolbar select").forEach(b=>{const a=b.dataset.act;b.disabled=lk&&!SAFE_WHEN_LOCKED.has(a)});
 const canNew=!S.status.pending&&!S.flagLocked;
@@ -1589,6 +1604,9 @@ lines.push("Words added: about "+num(ev.added));
 lines.push("Words deleted: about "+num(ev.deleted));
 lines.push("Largest one-minute jump: "+(ev.jump?"+"+num(ev.jump.n)+" words ("+when(ev.jump.t)+")":"none recorded"));
 lines.push("Own text moved with cut and paste: "+times(ev.moved));
+const ed2=(ev.atEnd||0)+(ev.inside||0);
+lines.push("Typing ratio: "+(ed2?Math.round(100*(ev.atEnd||0)/ed2)+"% at the end of the text, "+(100-Math.round(100*(ev.atEnd||0)/ed2))+"% earlier in it ("+num(ed2)+" edits)":"not recorded"));
+if(S.docs)lines.push("New documents started on this Chromebook: "+num(S.docs.n)+" since "+new Date(S.docs.since).toLocaleDateString("en-US",{month:"short",day:"numeric"}));
 const subs=S.status.submissions||[],prev=subs[subs.length-1];
 if(prev)lines.push(prev.a!=null?"Since the last submission ("+when(prev.t)+"): about "+num((ev.added||0)-prev.a)+" words added and "+num((ev.deleted||0)-prev.d)+" deleted; "+num(words)+" words now, "+num(prev.w)+" then":"Since the last submission ("+when(prev.t)+"): not recorded");
 lines.push("Saved versions: "+snaps.length);
@@ -1677,7 +1695,7 @@ notice(STR.submittedTitle,fmt(STR.submittedText,{receipt:p.receipt,time:dateTime
 }else{
 S.status.pending=null;S.status.locked=false;await saveStatus();applyLock();
 if(res&&res.error==="auth"&&S.student){S.student=Object.assign({},S.student,{token:""});await DB.set("student",S.student)}
-notice(STR.submittedTitle,res&&res.error==="unknown_instance"?STR.badCodeSend:res&&res.error==="auth"?STR.authSend:STR.sendError+(res&&res.error?" ("+res.error+")":""));
+notice(STR.submittedTitle,res&&res.error==="unknown_instance"?STR.badCodeSend:res&&res.error==="auth"?STR.authSend:res&&res.error==="kiosk_only"?STR.kioskSend:res&&res.error==="limit"?STR.limitSend:STR.sendError+(res&&res.error?" ("+res.error+")":""));
 }
 }
 function runMode(){
@@ -1689,7 +1707,7 @@ return{mode:m,full,label,screen:screen.width+"x"+screen.height,window:window.inn
 let away=null,exemptUntil=0,flagRetry=0,flagSending=false;
 function exempt(ms){exemptUntil=Math.max(exemptUntil,now()+ms);setTimeout(recheck,ms+50)}
 function recheck(){if(now()<exemptUntil)return;if(document.hidden||!document.hasFocus())leave()}
-function watchable(){return S.student&&S.student.code&&!S.status.locked&&!S.flagLocked&&!$("#dlg-start").open&&CONFIG.relay}
+function watchable(){return S.student&&S.student.code&&!S.status.locked&&!S.flagLocked&&!S.kioskBlocked&&!$("#dlg-start").open&&CONFIG.relay}
 function leave(){
 if(away||!watchable()||now()<exemptUntil)return;
 away={start:now(),perf:performance.now(),fired:false};
@@ -1757,7 +1775,7 @@ try{const j=await fetchSettings(code);if(j&&j.ok)return{settings:j.settings,now:
 }
 function applyRemote(s,serverNow){
 const off=serverNow?serverNow-Date.now():0;
-const local={spellcheck:!!s.spellcheck,label:s.label||"",timerEnd:s.timerEnd?s.timerEnd-off:0,timerId:s.timerEnd||0};
+const local={spellcheck:!!s.spellcheck,label:s.label||"",timerEnd:s.timerEnd?s.timerEnd-off:0,timerId:s.timerEnd||0,kioskOnly:!!s.kioskOnly};
 try{localStorage.setItem("kw-settings",JSON.stringify(local))}catch(e){}
 applySettings(local);
 }
@@ -1765,6 +1783,7 @@ function applySettings(s){
 s=s||{};
 ed.spellcheck=!!s.spellcheck;
 $("#spellhint").hidden=!s.spellcheck;
+S.kioskOnly=!!s.kioskOnly;checkKiosk();
 S.timerEnd=s.timerEnd||0;S.timerId=String(s.timerId||s.timerEnd||0);
 tick();
 }
@@ -1827,6 +1846,7 @@ $("#tour-next").addEventListener("click",()=>{if(tourI<tourSteps.length-1){tourI
 $("#tour").addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();endTour()}});
 $("#tour").addEventListener("cancel",e=>{e.preventDefault();endTour()});
 addEventListener("resize",placeRing);
+addEventListener("resize",checkKiosk);document.addEventListener("fullscreenchange",checkKiosk);
 if(window.ResizeObserver){const ro=new ResizeObserver(()=>placeRing());["#chrome","#ws","#status"].forEach(s=>{const e=$(s);if(e)ro.observe(e)})}
 }
 
@@ -1840,6 +1860,7 @@ $("#ch-case").addEventListener("click",()=>{charsUpper=!charsUpper;renderChars()
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 let draft=null,backup=null;
 try{S.student=await DB.get("student")||null;S.status=Object.assign({locked:false,pending:null,submissions:[],flagQueue:[]},await DB.get("status")||{});S.events=Object.assign(S.events,await DB.get("events")||{});draft=await DB.get("draft")}catch(e){}
+try{S.docs=await DB.get("docs");if(!S.docs){S.docs={since:now(),n:0};await DB.set("docs",S.docs)}}catch(e){S.docs={since:now(),n:0}}
 try{backup=JSON.parse(localStorage.getItem("kw-draft-backup")||"null")}catch(e){}
 if(backup&&(!draft||backup.t>draft.t))draft=backup;
 if(draft){S.updatedAt=draft.t;S.doc=Object.assign(S.doc,draft.doc||{})}
