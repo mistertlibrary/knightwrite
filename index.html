@@ -338,7 +338,7 @@ dialog.tour p{margin:0;line-height:1.5}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.5.8",
+version:"0.5.10",
 relay:"https://script.google.com/macros/s/AKfycbw6YgoR8bXv5SPc5B6EduzRUfkN40ND1nMzAjhpauvzTu_yC10rhKzjEf4mS9zre3nC/exec",
 attach:["docx"],
 processReport:true,
@@ -967,7 +967,7 @@ const out=new Uint8Array(all.reduce((a,p)=>a+p.length,0));let p=0;all.forEach(x=
 return out;
 }
 
-function rtfEsc(s){let o="";for(const ch of s){const c=ch.codePointAt(0);if(ch==="\\"||ch==="{"||ch==="}")o+="\\"+ch;else if(c===9)o+="\\tab ";else if(c>=0x20&&c<0x80)o+=ch;else if(c>0xFFFF){o+="?"}else{o+="\\u"+(c>32767?c-65536:c)+"?"}}return o}
+function rtfEsc(s){let o="";for(const ch of s){const c=ch.codePointAt(0);if(ch==="\\"||ch==="{"||ch==="}")o+="\\"+ch;else if(c===9)o+="\\tab ";else if(c>=0x20&&c<0x80)o+=ch;else if(c<0x20){}else if(c>0xFFFF){const v=c-0x10000;o+="\\u"+(0xD800+(v>>10)-65536)+"?\\u"+(0xDC00+(v&0x3FF)-65536)+"?"}else{o+="\\u"+(c>32767?c-65536:c)+"?"}}return o}
 function buildRTF(model){
 const doc=model.doc,land=doc.orient==="landscape";
 const fi={times:0,arial:1,courier:2};
@@ -1438,6 +1438,8 @@ if(prev&&prev.code===v.code&&prev.token&&prev.first===v.first&&prev.last===v.las
 }
 msg.textContent="";
 const changed=!S.student||S.student.code!==v.code;
+const nk=x=>(x.last+"|"+x.first).replace(/\s+/g," ").trim().toLowerCase();
+if(prev&&prev.last&&nk(prev)!==nk(v)){S.names=(S.names||[]).concat([[now(),prev.last+", "+prev.first,v.last+", "+v.first]]).slice(-20);try{await DB.set("names",S.names)}catch(e){}}
 S.student=v;await DB.set("student",v);
 if(changed){try{localStorage.removeItem("kw-settings")}catch(e){}}
 if(chk.settings)applyRemote(chk.settings,chk.now);else loadSettings();
@@ -1612,6 +1614,8 @@ lines.push("Own text moved with cut and paste: "+times(ev.moved));
 const ed2=(ev.atEnd||0)+(ev.inside||0);
 lines.push("Typing ratio: "+(ed2?Math.round(100*(ev.atEnd||0)/ed2)+"% at the end of the text, "+(100-Math.round(100*(ev.atEnd||0)/ed2))+"% earlier in it ("+num(ed2)+" edits)":"not recorded"));
 if(S.docs)lines.push("New documents started on this Chromebook: "+num(S.docs.n)+" since "+new Date(S.docs.since).toLocaleDateString("en-US",{month:"short",day:"numeric"}));
+const nc=S.names||[];lines.push("Name changes on this Chromebook: "+(nc.length?num(nc.length):"none"));
+nc.slice(-10).forEach(n=>lines.push("  "+when(n[0])+": "+n[1]+" to "+n[2]));
 const subs=S.status.submissions||[],prev=subs[subs.length-1];
 if(prev)lines.push(prev.a!=null?"Since the last submission ("+when(prev.t)+"): about "+num((ev.added||0)-prev.a)+" words added and "+num((ev.deleted||0)-prev.d)+" deleted; "+num(words)+" words now, "+num(prev.w)+" then":"Since the last submission ("+when(prev.t)+"): not recorded");
 lines.push("Saved versions: "+snaps.length);
@@ -1880,6 +1884,7 @@ $("#ch-case").addEventListener("click",()=>{charsUpper=!charsUpper;renderChars()
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 let draft=null,backup=null;
 try{S.student=await DB.get("student")||null;S.status=Object.assign({locked:false,pending:null,submissions:[],flagQueue:[]},await DB.get("status")||{});S.events=Object.assign(S.events,await DB.get("events")||{});draft=await DB.get("draft")}catch(e){}
+try{S.names=await DB.get("names")||[]}catch(e){S.names=[]}
 try{S.docs=await DB.get("docs");if(!S.docs){S.docs={since:now(),n:0};await DB.set("docs",S.docs)}}catch(e){S.docs={since:now(),n:0}}
 try{backup=JSON.parse(localStorage.getItem("kw-draft-backup")||"null")}catch(e){}
 if(backup&&(!draft||backup.t>draft.t))draft=backup;
