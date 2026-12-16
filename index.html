@@ -256,6 +256,7 @@ dialog.tour p{margin:0;line-height:1.5}
 <div class="row"><button type="button" class="ghost" id="tour-skip"></button><button type="button" id="tour-back"></button><button type="button" class="primary" id="tour-next"></button></div>
 </dialog>
 <div class="tour-rings" id="tour-rings"></div>
+<div class="kioskblock" id="tabblock" role="alertdialog" aria-labelledby="tb-h" aria-describedby="tb-p" hidden><div><h2 id="tb-h"></h2><p id="tb-p"></p></div></div>
 <div class="kioskblock" id="kioskblock" role="alertdialog" aria-labelledby="kb-h" aria-describedby="kb-p" hidden><div><h2 id="kb-h"></h2><p id="kb-p"></p></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="printroot" id="printroot" aria-hidden="true"></div>
@@ -337,7 +338,7 @@ dialog.tour p{margin:0;line-height:1.5}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.5.7",
+version:"0.5.8",
 relay:"https://script.google.com/macros/s/AKfycbw6YgoR8bXv5SPc5B6EduzRUfkN40ND1nMzAjhpauvzTu_yC10rhKzjEf4mS9zre3nC/exec",
 attach:["docx"],
 processReport:true,
@@ -390,6 +391,8 @@ badPin:"That PIN doesn't match. Check your PIN slip.",
 lockedPin:"Too many tries. Wait 10 minutes, then try again.",
 notOnRoster:"Your name isn't on this class list. Tell your teacher.",
 offlineStart:"No connection. Connect to Wi-Fi, then try again.",
+tabTitle:"Look out! KnightWrite is open in another tab!",
+tabText:"Keep writing in the other tab. If you close it, this one will open your work right where you left off.",
 kioskTitle:"Whoa there, pardner. Open KnightWrite from your computer's sign-in screen!",
 kioskText:"This class uses KnightWrite only in kiosk mode. Sign out of your account, then choose Apps, KnightWrite.",
 kioskSend:"KnightWrite only submits from kiosk mode. Sign out, then choose Apps, KnightWrite, and submit from there.",
@@ -1029,7 +1032,7 @@ async function saveDraft(){
 clearTimeout(saveTimer);
 const d=draftObj();
 try{localStorage.setItem("kw-draft-backup",JSON.stringify(d))}catch(e){}
-try{await DB.set("draft",d);await DB.set("events",S.events);S.dirty=false;setSave(STR.saved)}catch(e){setSave(STR.saveFailed)}
+try{await DB.set("draft",d);await DB.set("events",S.events);S.dirty=false;setSave(STR.saved);return true}catch(e){setSave(STR.saveFailed);return false}
 }
 async function snapshot(reason){
 const html=cleanHTML();
@@ -1182,7 +1185,7 @@ const k=e.key,ctrl=e.ctrlKey||e.metaKey;
 if(ctrl&&!e.altKey){
 const lk=k.toLowerCase();
 const map={b:"bold",i:"italic",u:"underline",z:e.shiftKey?"redo":"undo",y:"redo",l:"left",e:"center",r:"right","]":"indent","[":"outdent","\\":"clear",f:"find",h:"find",p:"print"};
-if(lk==="s"){e.preventDefault();saveDraft();toast(STR.saved);return}
+if(lk==="s"){e.preventDefault();saveDraft().then(ok=>toast(ok?STR.saved:STR.saveFailed));return}
 if(k==="Enter"){e.preventDefault();run("pagebreak");return}
 if(map[lk]){e.preventDefault();run(map[lk]);return}
 }
@@ -1862,7 +1865,12 @@ try{localStorage.removeItem("kw-draft-backup")}catch(e){}
 return true;
 }
 
+function oneTab(){
+if(!(navigator.locks&&navigator.locks.request))return Promise.resolve(true);
+return new Promise(res=>{navigator.locks.request("kw-editor",{ifAvailable:true},lock=>{if(!lock){res(false);return}res(true);return new Promise(()=>{})}).catch(()=>res(true))});
+}
 async function init(){
+if(!(await oneTab())){$("#tb-h").textContent=STR.tabTitle;$("#tb-p").textContent=STR.tabText;$("#tabblock").hidden=false;navigator.locks.request("kw-editor",()=>{location.reload();return new Promise(()=>{})});return}
 initMenus();initEditor();initStart();initTour();initFind();initWatch();syncPrefs();
 $("#keyrows").innerHTML=KEY_ROWS();
 $("#submitbtn").addEventListener("click",openSubmit);
