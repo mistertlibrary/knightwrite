@@ -337,10 +337,11 @@ dialog.tour p{margin:0;line-height:1.5}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.5.2",
+version:"0.5.3",
 relay:"https://script.google.com/macros/s/AKfycbw6YgoR8bXv5SPc5B6EduzRUfkN40ND1nMzAjhpauvzTu_yC10rhKzjEf4mS9zre3nC/exec",
 attach:["docx"],
 processReport:true,
+retentionDays:7,
 spellcheck:false,
 school:"West Essex High School"
 };
@@ -419,7 +420,7 @@ tour:[
 {h:"Menus and formatting",p:"You can quickly format your writing from the menus or the toolbar. Format, MLA setup or APA setup sets up your paper in that style with a single click.",at:["#chrome"]},
 {h:"Accessibility",p:"Change text size, theme, and typeface to suit you. These change your screen, not your paper, so you don't need to worry about what your finished file will look like!",at:["[data-menu=m-a11y]"]},
 {h:"Spelling",p:"KnightWrite uses your Chromebook's built-in dictionary. A red underline means \"check this word,\" not \"this is incorrect.\" Names, places, and even some words might be spelled correctly but missing from the dictionary.",at:["#ws"],spell:true},
-{h:"Submitting",p:"When you're finished, press Submit. You'll receive a receipt and your page will lock. Revise and resubmit unlocks it. Your work stays on this Chromebook until you start a new document.",at:["#submitbtn"]},
+{h:"Submitting",p:"When you're finished, press Submit. You'll receive a receipt and your page will lock. Revise and resubmit unlocks it. Seven days after your last edit, KnightWrite clears submitted work from this Chromebook.",at:["#submitbtn"]},
 {h:"Your writing process",p:"When you submit, your teacher also receives a short log of how your writing came together: when you wrote, how much you added and cut, big jumps in word count, total time, changes since your last submission, times you left the page, and any versions you restored.",at:["#submitbtn"]},
 {h:"You're set!",p:"To see this tour again, open Tools, Show the tour again."}
 ],
@@ -1850,6 +1851,15 @@ addEventListener("resize",checkKiosk);document.addEventListener("fullscreenchang
 if(window.ResizeObserver){const ro=new ResizeObserver(()=>placeRing());["#chrome","#ws","#status"].forEach(s=>{const e=$(s);if(e)ro.observe(e)})}
 }
 
+async function retention(){
+const subs=S.status.submissions||[];if(!subs.length||S.status.pending||(S.status.flagQueue||[]).length)return false;
+const lastEdit=Math.max(S.updatedAt||0,subs[subs.length-1].t||0);
+if(now()-lastEdit<CONFIG.retentionDays*86400000)return false;
+await DB.del("draft");await DB.del("events");await DB.clearSnaps();await DB.del("status");
+try{localStorage.removeItem("kw-draft-backup")}catch(e){}
+return true;
+}
+
 async function init(){
 initMenus();initEditor();initStart();initTour();initFind();initWatch();syncPrefs();
 $("#keyrows").innerHTML=KEY_ROWS();
@@ -1864,6 +1874,7 @@ try{S.docs=await DB.get("docs");if(!S.docs){S.docs={since:now(),n:0};await DB.se
 try{backup=JSON.parse(localStorage.getItem("kw-draft-backup")||"null")}catch(e){}
 if(backup&&(!draft||backup.t>draft.t))draft=backup;
 if(draft){S.updatedAt=draft.t;S.doc=Object.assign(S.doc,draft.doc||{})}
+if(draft&&await retention().catch(()=>false)){draft=null;S.updatedAt=0;S.status={locked:false,pending:null,submissions:[],flagQueue:[]};S.events={started:0,lastInput:0,activeMs:0,pasteBlocked:0,dropBlocked:0,restores:0,awayCount:0,awayMs:0,flags:0,sleeps:0,sessions:[],added:0,deleted:0,lastWords:null,bin:null,jump:null,moved:0,aways:[],restoreLog:[],atEnd:0,inside:0};S.doc={font:"times",size:12,sp:1,orient:"portrait",header:"none"}}
 ed.innerHTML=draft&&draft.html?draft.html:"<p><br></p>";
 syncWords();
 applyDocStyle();normalize();
