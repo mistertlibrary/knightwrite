@@ -337,7 +337,7 @@ dialog.tour p{margin:0;line-height:1.5}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.5.4",
+version:"0.5.6",
 relay:"https://script.google.com/macros/s/AKfycbw6YgoR8bXv5SPc5B6EduzRUfkN40ND1nMzAjhpauvzTu_yC10rhKzjEf4mS9zre3nC/exec",
 attach:["docx"],
 processReport:true,
@@ -450,6 +450,7 @@ const $$=s=>Array.from(document.querySelectorAll(s));
 const fmt=(s,o)=>s.replace(/\{(\w+)\}/g,(m,k)=>o[k]!=null?o[k]:m);
 const now=()=>Date.now();
 function fontKey(css){const c=(css||"").toLowerCase();if(c.includes("courier")||c.includes("cousine")||c.includes("mono"))return"courier";if(c.includes("arial")||c.includes("arimo")||c.includes("helvetica")||c.includes("sans"))return"arial";return"times"}
+function deviceId(){try{let d=localStorage.getItem("kw-device");if(!d||!/^[a-f0-9]{32}$/.test(d)){const a=new Uint8Array(16);crypto.getRandomValues(a);d=[...a].map(x=>x.toString(16).padStart(2,"0")).join("");localStorage.setItem("kw-device",d)}return d}catch(e){return""}}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 function timeStr(t){return new Date(t).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}
 function dateTimeStr(t){return new Date(t).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}
@@ -1422,7 +1423,7 @@ if(same&&!pin){v.first=r.first;v.last=r.last;v.token=prev.token}else{
 if(chk.settings.pin&&!/^\d{6}$/.test(pin)){msg.textContent=STR.needPin;$("#f-pin").focus();return}
 msg.textContent=STR.checkingName;okb.disabled=true;
 let j=null;
-try{const resp=await fetch(CONFIG.relay,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"verify",instance:v.code,last:r.last,first:r.first,pin}),redirect:"follow",cache:"no-store"});j=await resp.json()}catch(e){j=null}
+try{const resp=await fetch(CONFIG.relay,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"verify",instance:v.code,last:r.last,first:r.first,pin,device:deviceId()}),redirect:"follow",cache:"no-store"});j=await resp.json()}catch(e){j=null}
 okb.disabled=false;
 if(!j){msg.textContent=STR.offlineStart;return}
 if(!j.ok){msg.textContent=j.error==="bad_pin"?STR.badPin:j.error==="locked"?STR.lockedPin:j.error==="not_on_roster"?STR.notOnRoster:STR.offlineStart;if(j.error==="bad_pin")$("#f-pin").select();return}
@@ -1853,8 +1854,9 @@ if(window.ResizeObserver){const ro=new ResizeObserver(()=>placeRing());["#chrome
 
 async function retention(){
 const subs=S.status.submissions||[];if(!subs.length||S.status.pending||(S.status.flagQueue||[]).length)return false;
-const lastEdit=Math.max(S.updatedAt||0,subs[subs.length-1].t||0);
-if(now()-lastEdit<CONFIG.retentionDays*86400000)return false;
+const lastSub=subs[subs.length-1].t||0;
+if((S.updatedAt||0)>lastSub)return false;
+if(now()-lastSub<CONFIG.retentionDays*86400000)return false;
 await DB.del("draft");await DB.del("events");await DB.clearSnaps();await DB.del("status");
 try{localStorage.removeItem("kw-draft-backup")}catch(e){}
 return true;
