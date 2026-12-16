@@ -338,7 +338,7 @@ dialog.tour p{margin:0;line-height:1.5}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.5.10",
+version:"0.5.11",
 relay:"https://script.google.com/macros/s/AKfycbw6YgoR8bXv5SPc5B6EduzRUfkN40ND1nMzAjhpauvzTu_yC10rhKzjEf4mS9zre3nC/exec",
 attach:["docx"],
 processReport:true,
@@ -1350,7 +1350,7 @@ ed.innerHTML="<p><br></p>";
 S.doc={font:"times",size:12,sp:1,orient:"portrait",header:"none"};applyDocStyle();
 S.events={started:0,lastInput:0,activeMs:0,pasteBlocked:0,dropBlocked:0,restores:0,awayCount:0,awayMs:0,flags:0,sleeps:0,sessions:[],added:0,deleted:0,lastWords:null,bin:null,jump:null,moved:0,aways:[],restoreLog:[],atEnd:0,inside:0};
 S.undo=[];S.redo=[];S.lastSnapHtml="";
-S.status={locked:false,pending:null,submissions:[],flagQueue:[]};S.flagLocked=false;await DB.set("status",S.status);
+S.status={locked:false,pending:null,submissions:[],flagQueue:S.status.flagQueue||[]};S.flagLocked=false;await DB.set("status",S.status);
 applyLock();
 changed();await saveDraft();await snapshot("start");
 ed.focus();placeCaret(ed.firstChild,false);
