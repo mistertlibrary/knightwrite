@@ -73,7 +73,9 @@ clearInterval(poll);poll=setInterval(refresh,30000);$("#min").focus();
 });
 async function setEnd(v){
 $("#pmsg").textContent=T.checking;
+const bs=document.querySelectorAll("#panel button");bs.forEach(b=>b.disabled=true);
 let j=null;try{j=await post({action:"timer",instance:code,code:tcode,endAt:v})}catch(x){j=null}
+bs.forEach(b=>b.disabled=false);
 if(!j||!j.ok){$("#pmsg").textContent=err(j&&j.error);return}
 take(j);$("#pmsg").textContent=T.saved;
 }
