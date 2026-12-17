@@ -264,7 +264,7 @@ dialog.tour p{margin:0;line-height:1.5}
 <dialog id="dlg-start" aria-labelledby="start-h">
 <form method="dialog" id="startform">
 <h2 id="start-h">Welcome to KnightWrite!</h2>
-<p>Enter your information. If you use the formatting tool, it can appear on your paper; it will definitely appear with your submitted work.</p>
+<p>Enter your information. If you use MLA setup or APA setup, it can appear on your paper; it will definitely appear with your submitted work.</p>
 <label>Class code<input id="f-code" autocomplete="off" autocapitalize="off" spellcheck="false" required maxlength="40"></label>
 <div id="names-typed">
 <label>First name<input id="f-first" autocomplete="off" maxlength="60"></label>
@@ -338,7 +338,7 @@ dialog.tour p{margin:0;line-height:1.5}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.5.17",
+version:"0.5.18",
 relay:"https://script.google.com/macros/s/AKfycbw6YgoR8bXv5SPc5B6EduzRUfkN40ND1nMzAjhpauvzTu_yC10rhKzjEf4mS9zre3nC/exec",
 attach:["docx"],
 processReport:true,
@@ -429,7 +429,7 @@ tour:[
 {h:"You're all set!",p:"To see this tour again, open Tools, Show the tour again."}
 ],
 tourSkip:"Skip tour",tourBack:"Back",tourNext:"Next",tourDone:"Done",
-spellHint:"Red line? Check it out, but don't panic! KnightWrite uses Chrome OS's built-in dictionary. Some words may be spelled correctly but missing from your computer.",
+spellHint:"Red line? Check it out, but don't panic! KnightWrite uses ChromeOS's built-in dictionary. Some words may be spelled correctly but missing from your computer's dictionary.",
 about:"KnightWrite {version}, alpha. A word processor for West Essex High School students that friendzones the internet and forces you to sidle up next to your thoughts. Class code: {instance}."
 };
 const KEYS=[
