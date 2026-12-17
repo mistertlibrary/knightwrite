@@ -146,7 +146,7 @@ dialog.tour p{margin:0;line-height:1.5}
 </style>
 </head>
 <body>
-<a class="skip" href="#ed">Skip to the page</a>
+<a class="skip" href="#ed">Skip to page</a>
 <header class="chrome" id="chrome">
 <nav class="menubar" aria-label="Menus">
 <span class="wordmark"><img src="icons/logo-128.png" alt="West Essex High School Library Media Center" width="30" height="30">KnightWrite</span>
@@ -264,7 +264,7 @@ dialog.tour p{margin:0;line-height:1.5}
 <dialog id="dlg-start" aria-labelledby="start-h">
 <form method="dialog" id="startform">
 <h2 id="start-h">Welcome to KnightWrite!</h2>
-<p>Enter your information. It can appear on your paper and will appear with your submitted work.</p>
+<p>Enter your information. If you use the formatting tool, it can appear on your paper; it will definitely appear with your submitted work.</p>
 <label>Class code<input id="f-code" autocomplete="off" autocapitalize="off" spellcheck="false" required maxlength="40"></label>
 <div id="names-typed">
 <label>First name<input id="f-first" autocomplete="off" maxlength="60"></label>
@@ -338,7 +338,7 @@ dialog.tour p{margin:0;line-height:1.5}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.5.16",
+version:"0.5.17",
 relay:"https://script.google.com/macros/s/AKfycbw6YgoR8bXv5SPc5B6EduzRUfkN40ND1nMzAjhpauvzTu_yC10rhKzjEf4mS9zre3nC/exec",
 attach:["docx"],
 processReport:true,
@@ -349,12 +349,12 @@ school:"West Essex High School"
 const STR={
 saved:"Saved",
 saving:"Saving",
-saveFailed:"Can't save! Keep this page open.",
-pasteBlocked:"You can only paste text copied from your original work in KnightWrite.",
-dropBlocked:"You can only drag text from your original work in KnightWrite.",
+saveFailed:"Having trouble saving! Keep this page open for now.",
+pasteBlocked:"Sorry, I don't eat suspicious paste. You can only paste text copied from your original work in KnightWrite.",
+dropBlocked:"Don't be such a drag! You can only drag text from your original work in KnightWrite.",
 locked:"Submitted!",
-lockedBanner:"Submitted {time}. Receipt {receipt}.",
-pendingBanner:"Waiting to send! Your work is saved and will send once connectivity is restored.",
+lockedBanner:"Submitted at {time}. Receipt code {receipt}.",
+pendingBanner:"Queued to send! Your work is saved and will be on its way soon.",
 sendWaiting:"Waiting to send",
 sendSent:"Sent",
 newTitle:"Start a new document?",
@@ -362,12 +362,13 @@ newText:"This clears the page and its version history. This cannot be undone. Ar
 restoreTitle:"Restore this version?",
 restoreText:"Your current page will be saved in version history first.",
 reviseTitle:"Revise and resubmit?",
-reviseText:"Your page will unlock. Be sure to submit again when you finish revising.",
-noRelay:"Submission isn't set up for this code. Tell your teacher.",
-sendError:"Your teacher's inbox did not receive your submission. Tell your teacher.",
-submittedTitle:"Submitted",
+reviseText:"Your page will unlock. Be sure to submit again when you finish revising!",
+noRelay:"This code isn't accepting submissions! Tell your teacher.",
+sendError:"Your teacher's inbox did not receive your submission! Tell your teacher.",
+submittedTitle:"You did it! I'm so proud of you.",
+sendFailTitle:"Uh oh! Not submitted.",
 submittedText:"Your receipt is {receipt}; sent {time}.",
-queuedTitle:"You're offline, but your work is saved for subsequent sending!",
+queuedTitle:"You're offline, but your work is saved so you can submit it later!",
 queuedText:"You're offline! Your receipt is {receipt}. KnightWrite will send your work as soon as your connection returns. Keep this device on.",
 emptyDoc:"Your page is empty. Whatcha doin', pardner?",
 needName:"Add your first and last name.",
@@ -378,7 +379,7 @@ flagBanner:"Locked because you left KnightWrite! Close and reopen KnightWrite to
 flagTitle:"Page locked!",
 flagText:"You left KnightWrite for more than 10 seconds. Whatcha doin', pardner? Your teacher will be notified. Close and reopen KnightWrite to keep writing.",
 runningAs:"Running as: {mode}.",
-modeKiosk:"full screen (kiosk-style)",
+modeKiosk:"full screen (most likely kiosk-style)",
 modeApp:"installed app window",
 modeBrowserFull:"browser, full screen",
 modeBrowser:"browser tab",
@@ -392,12 +393,12 @@ lockedPin:"Too many tries. Wait 10 minutes, then try again.",
 notOnRoster:"Your name isn't on this class list. Tell your teacher.",
 offlineStart:"No connection. Connect to Wi-Fi, then try again.",
 tabTitle:"Look out! KnightWrite is open in another tab!",
-tabText:"Keep writing in the other tab. If you close it, this one will open your work right where you left off.",
+tabText:"Keep writing in the other tab. If you close it, this one will open your work as you last left it.",
 kioskTitle:"Whoa there, pardner. Open KnightWrite from your computer's sign-in screen!",
-kioskText:"This class uses KnightWrite only in kiosk mode. Sign out of your account, then choose Apps, KnightWrite.",
+kioskText:"This class only uses KnightWrite in kiosk mode. Sign out of your account, then choose Apps, KnightWrite.",
 kioskSend:"KnightWrite only submits from kiosk mode. Sign out, then choose Apps, KnightWrite, and submit from there.",
-limitSend:"You've reached the submission limit for now (that's 20 in six hours!). Your work is saved here. Try again in a few hours, or talk to your teacher.",
-authSend:"Your name or PIN is no longer valid. Enter it again in File, Student information, then submit again.",
+limitSend:"You've reached the submission limit for now (that's 20 in six hours; what are you so worried about?). Your work is saved here. Try again in a few hours or talk to your teacher.",
+authSend:"Your name or PIN is no longer valid. Enter it in File, Student information, then submit again.",
 badCode:"That class code isn't recognized. Check with your teacher.",
 badCodeSend:"Your class code isn't recognized. Fix it in File, Student information, then submit again.",
 findNone:"No matches.",
@@ -418,18 +419,18 @@ selWords:"{n} selected",
 pages:"Page count: {n}",
 online:"",
 tour:[
-{h:"KnightWrite 101",p:"Take 30 seconds to learn your way around your new favorite word processor."},
-{h:"Saving",p:"KnightWrite saves as you type, even offline. Tools, Version history writes a new copy every minute, so you can restore an earlier draft if you feel so moved. Unlike Google Docs, your drafts stay on your Chromebook until you submit.",at:["#st-save","[data-menu=m-tools]"]},
+{h:"KnightWrite 101",p:"Take 30 seconds to learn your way around your new favorite word processor!"},
+{h:"Saving",p:"KnightWrite saves as you type, even offline. Tools, Version history writes a new copy every minute, so you can restore an earlier draft if you feel so moved. Unlike in Google Docs, your drafts stay on your Chromebook until you submit.",at:["#st-save","[data-menu=m-tools]"]},
 {h:"Menus and formatting",p:"You can quickly format your writing from the menus or the toolbar. Format, MLA setup or APA setup sets up your paper in that style with a single click.",at:["#chrome"]},
-{h:"Accessibility",p:"Change text size, theme, and typeface to suit you. These change your screen, not your paper, so you don't need to worry about what your finished file will look like!",at:["[data-menu=m-a11y]"]},
-{h:"Spelling",p:"KnightWrite uses your Chromebook's built-in dictionary. A red underline means \"check this word,\" not \"this is incorrect.\" Names, places, and even some words might be spelled correctly but missing from the dictionary.",at:["#ws"],spell:true},
-{h:"Submitting",p:"When you're finished, press Submit. You'll receive a receipt and your page will lock. Revise and resubmit unlocks it. Seven days after your last edit, KnightWrite clears submitted work from this Chromebook.",at:["#submitbtn"]},
+{h:"Accessibility",p:"Change text size, theme, and typeface to suit your preferences. These change your screen, not your paper, so you don't need to worry about what your finished file will look like!",at:["[data-menu=m-a11y]"]},
+{h:"Spelling",p:"KnightWrite uses your Chromebook's built-in dictionary. A red underline means \"double-check this word,\" not \"you need to fix this NOW.\" Names, places, and even some words might be spelled correctly but missing from the dictionary.",at:["#ws"],spell:true},
+{h:"Submitting",p:"When you're finished, press Submit. You'll receive a receipt and your page will lock. Selecting Revise and resubmit unlocks it. Seven days after your last edit, KnightWrite clears submitted work from this Chromebook.",at:["#submitbtn"]},
 {h:"Your writing process",p:"When you submit, your teacher also receives a short log of how your writing came together: when you wrote, how much you added and cut, big jumps in word count, total time, changes since your last submission, times you left the page, and any versions you restored.",at:["#submitbtn"]},
-{h:"You're set!",p:"To see this tour again, open Tools, Show the tour again."}
+{h:"You're all set!",p:"To see this tour again, open Tools, Show the tour again."}
 ],
 tourSkip:"Skip tour",tourBack:"Back",tourNext:"Next",tourDone:"Done",
-spellHint:"Red line? Check it out, but don't panic! Some words may be spelled correctly but missing from your computer's dictionary.",
-about:"KnightWrite {version}, alpha. A word processor for West Essex High School students that friendzones the internet. Class code: {instance}."
+spellHint:"Red line? Check it out, but don't panic! KnightWrite uses Chrome OS's built-in dictionary. Some words may be spelled correctly but missing from your computer.",
+about:"KnightWrite {version}, alpha. A word processor for West Essex High School students that friendzones the internet and forces you to sidle up next to your thoughts. Class code: {instance}."
 };
 const KEYS=[
 ["Bold","Ctrl+B"],["Italic","Ctrl+I"],["Underline","Ctrl+U"],
@@ -1708,7 +1709,7 @@ notice(STR.submittedTitle,fmt(STR.submittedText,{receipt:p.receipt,time:dateTime
 }else{
 S.status.pending=null;S.status.locked=false;await saveStatus();applyLock();
 if(res&&res.error==="auth"&&S.student){S.student=Object.assign({},S.student,{token:""});await DB.set("student",S.student)}
-notice(STR.submittedTitle,res&&res.error==="unknown_instance"?STR.badCodeSend:res&&res.error==="auth"?STR.authSend:res&&res.error==="kiosk_only"?STR.kioskSend:res&&res.error==="limit"?STR.limitSend:STR.sendError+(res&&res.error?" ("+res.error+")":""));
+notice(STR.sendFailTitle,res&&res.error==="unknown_instance"?STR.badCodeSend:res&&res.error==="auth"?STR.authSend:res&&res.error==="kiosk_only"?STR.kioskSend:res&&res.error==="limit"?STR.limitSend:STR.sendError+(res&&res.error?" ("+res.error+")":""));
 }
 }
 function runMode(){
