@@ -338,7 +338,7 @@ dialog.tour p{margin:0;line-height:1.5}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.5.14",
+version:"0.5.15",
 relay:"https://script.google.com/macros/s/AKfycbw6YgoR8bXv5SPc5B6EduzRUfkN40ND1nMzAjhpauvzTu_yC10rhKzjEf4mS9zre3nC/exec",
 attach:["docx"],
 processReport:true,
@@ -1345,6 +1345,7 @@ if(!b.style.textIndent&&!b.style.marginLeft)b.style.textIndent="0.5in";
 async function newDocument(){
 if(S.status.pending||S.flagLocked)return;
 if(!await confirmBox(STR.newTitle,STR.newText))return;
+if(S.status.pending||S.flagLocked)return;
 S.docs=Object.assign({since:now(),n:0},S.docs);S.docs.n++;try{await DB.set("docs",S.docs)}catch(e){}
 await snapshot("new");
 await DB.clearSnaps();
@@ -1543,7 +1544,7 @@ li.appendChild(b);list.appendChild(li);
 btn.onclick=async()=>{
 if(!chosen||isLocked())return;
 $("#dlg-history").close();
-if(!await confirmBox(STR.restoreTitle,STR.restoreText))return;
+if(!await confirmBox(STR.restoreTitle,STR.restoreText)||isLocked())return;
 await snapshot("restore");
 pushUndo();
 ed.innerHTML=chosen.html;if(chosen.doc)S.doc=Object.assign({},chosen.doc);applyDocStyle();
@@ -1719,7 +1720,7 @@ return{mode:m,full,label,screen:screen.width+"x"+screen.height,window:window.inn
 let away=null,exemptUntil=0,flagRetry=0,flagSending=false;
 function exempt(ms){exemptUntil=Math.max(exemptUntil,now()+ms);setTimeout(recheck,ms+50)}
 function recheck(){if(now()<exemptUntil)return;if(document.hidden||!document.hasFocus())leave()}
-function watchable(){return S.student&&S.student.code&&!S.status.locked&&!S.flagLocked&&!S.kioskBlocked&&!$("#dlg-start").open&&CONFIG.relay}
+function watchable(){return S.student&&S.student.code&&!S.status.locked&&!S.flagLocked&&!S.kioskBlocked&&!($("#dlg-start").open&&$("#start-cancel").hidden)&&CONFIG.relay}
 function leave(){
 if(away||!watchable()||now()<exemptUntil)return;
 away={start:now(),perf:performance.now(),fired:false};
