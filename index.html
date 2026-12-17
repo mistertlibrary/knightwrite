@@ -338,7 +338,7 @@ dialog.tour p{margin:0;line-height:1.5}
 <script>(function(){
 "use strict";
 const CONFIG={
-version:"0.5.15",
+version:"0.5.16",
 relay:"https://script.google.com/macros/s/AKfycbw6YgoR8bXv5SPc5B6EduzRUfkN40ND1nMzAjhpauvzTu_yC10rhKzjEf4mS9zre3nC/exec",
 attach:["docx"],
 processReport:true,
@@ -716,7 +716,7 @@ function blockModel(el,list){
 const runs=[];
 const walk=n=>{
 for(let c=n.firstChild;c;c=c.nextSibling){
-if(c.nodeType===3){const t=c.data.replace(/ /g," ").replace(/[\r\n]/g," ");if(t)runs.push(Object.assign({text:t},runStyle(c,el)))}
+if(c.nodeType===3){c.data.replace(/ /g," ").replace(/\r\n?/g,"\n").split("\n").forEach((t,i)=>{if(i)runs.push(Object.assign({br:true,text:""},runStyle(c,el)));if(t)runs.push(Object.assign({text:t},runStyle(c,el)))})}
 else if(c.nodeType===1){
 if(c.tagName==="UL"||c.tagName==="OL")continue;
 if(c.tagName==="BR"){runs.push(Object.assign({br:true,text:""},runStyle(c,el)));continue}
